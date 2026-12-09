@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CoverLetterController;
 use App\Http\Controllers\SettingsController;
 use App\Models\ProfileSnapshot;
 use Illuminate\Support\Facades\Route;
@@ -11,3 +12,7 @@ Route::get('/', fn () => Inertia::render('Home', [
 
 Route::get('/pengaturan', [SettingsController::class, 'index'])->name('settings');
 Route::post('/pengaturan/impor', [SettingsController::class, 'import'])->name('settings.import');
+
+Route::get('/cover-letter', [CoverLetterController::class, 'create'])->name('cover-letter.create');
+Route::post('/cover-letter/preview', [CoverLetterController::class, 'preview'])->name('cover-letter.preview');
+Route::post('/cover-letter/pdf', [CoverLetterController::class, 'pdf'])->name('cover-letter.pdf');

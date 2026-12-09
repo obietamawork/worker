@@ -1,0 +1,32 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    image: worker-app:dev
+    volumes:
+      - ./web:/var/www/html
+      - sqlite-data:/var/www/data
+      # Dokumen profil (CV, cover letter, data pribadi) hanya dibaca, tidak pernah diubah aplikasi.
+      - ./docs/profil:/profil:ro
+    # Hanya bisa dibuka dari laptop ini. Port juga dibuka di IPv6 loopback: browser di Windows
+    # mencoba "localhost" lewat IPv6 dulu, dan tanpa baris kedua setiap sambungan tertunda.
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-47821}:8000"
+      - "[::1]:${APP_PORT:-47821}:8000"
+    environment:
+      PHP_CLI_SERVER_WORKERS: "4"
+    # Setelah mengubah kode PHP, view, atau .env: docker compose restart app
+    restart: unless-stopped
+
+  node:
+    image: node:22-alpine
+    profiles: ["tools"]
+    working_dir: /var/www/html
+    user: node
+    volumes:
+      - ./web:/var/www/html
+    entrypoint: ["npm"]
+
+volumes:
+  sqlite-data:

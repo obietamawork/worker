@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import AppLayout from '../../layouts/AppLayout';
 
 type Format = 'id' | 'en';
@@ -16,9 +16,12 @@ type Preview = {
     text: string;
     paragraph: string;
     warnings: string[];
+    pdf_warnings: string[];
     filename: string;
     pages: number;
 };
+
+type Measure = { pages: number; warnings: string[] };
 
 type Errors = Record<string, string[]>;
 
@@ -56,6 +59,46 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
     const [errors, setErrors] = useState<Errors>({});
     const [message, setMessage] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [measured, setMeasured] = useState<Measure | null>(null);
+    const [measuring, setMeasuring] = useState(false);
+
+    const edited = preview !== null && text !== preview.text;
+
+    // Setelah teks diedit, ukur ulang jumlah halaman dan karakter yang tidak bisa tampil di PDF.
+    useEffect(() => {
+        if (!edited || text.trim() === '') {
+            setMeasured(null);
+            setMeasuring(false);
+            return;
+        }
+
+        setMeasuring(true);
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            try {
+                const response = await fetch('/cover-letter/measure', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                    body: JSON.stringify({ text }),
+                    signal: controller.signal,
+                });
+                if (response.ok) {
+                    setMeasured((await response.json()) as Measure);
+                }
+            } catch {
+                // Dibatalkan karena teks berubah lagi, atau server tidak terjangkau: biarkan hasil lama.
+            } finally {
+                if (!controller.signal.aborted) {
+                    setMeasuring(false);
+                }
+            }
+        }, 600);
+
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [text, edited]);
 
     if (!profileReady) {
         return (
@@ -126,12 +169,22 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
         }
     }
 
+    // Pratinjau baru menimpa teks: tanyakan dulu kalau teks sudah diedit.
+    function confirmDiscardEdits(): boolean {
+        return !edited || window.confirm('Perubahan manual di pratinjau akan hilang. Lanjutkan?');
+    }
+
     function submit(event: FormEvent) {
         event.preventDefault();
-        void runPreview();
+        if (confirmDiscardEdits()) {
+            void runPreview();
+        }
     }
 
     function changeParagraph(value: string) {
+        if (preview && !confirmDiscardEdits()) {
+            return;
+        }
         setParagraph(value);
         if (preview) {
             void runPreview(value);
@@ -139,6 +192,11 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
     }
 
     const autoLabel = preview && !paragraph ? paragraphs.find((p) => p.code === preview.paragraph) : undefined;
+    // Peringatan surat (mis. SKCK) tetap; peringatan halaman/karakter mengikuti teks terakhir.
+    const letterWarnings = preview ? preview.warnings.filter((w) => !preview.pdf_warnings.includes(w)) : [];
+    const textWarnings = edited ? (measured?.warnings ?? []) : (preview?.pdf_warnings ?? []);
+    const warnings = [...letterWarnings, ...textWarnings];
+    const pages = edited ? measured?.pages : preview?.pages;
     const attachmentError = Object.entries(errors).find(([key]) => key.startsWith('attachments'))?.[1][0];
 
     return (
@@ -237,7 +295,9 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                     <div className="flex flex-wrap items-center gap-3">
                         <h2 className="text-lg font-semibold">Pratinjau (bisa diedit)</h2>
                         <span className="text-xs text-slate-500">
-                            {text.length} karakter · {preview.pages} halaman · {preview.filename}
+                            {text.length} karakter ·{' '}
+                            {measuring || pages === undefined ? 'menghitung halaman…' : `${pages} halaman`}
+                            {edited && ' (sudah diedit)'} · {preview.filename}
                         </span>
                         <form method="post" action="/cover-letter/pdf" className="ml-auto">
                             <input type="hidden" name="_token" value={csrfToken()} />
@@ -249,9 +309,9 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                         </form>
                     </div>
 
-                    {preview.warnings.length > 0 && (
+                    {warnings.length > 0 && (
                         <ul className="mt-3 list-disc rounded-md border border-amber-200 bg-amber-50 py-2 pl-8 pr-4 text-sm text-amber-800">
-                            {preview.warnings.map((w) => (
+                            {warnings.map((w) => (
                                 <li key={w}>{w}</li>
                             ))}
                         </ul>

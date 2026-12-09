@@ -6,6 +6,7 @@ use App\CoverLetter\CoverLetterBuilder;
 use App\CoverLetter\CoverLetterPdf;
 use App\CoverLetter\RoleCode;
 use App\Http\Requests\CoverLetterDownloadRequest;
+use App\Http\Requests\CoverLetterMeasureRequest;
 use App\Http\Requests\CoverLetterPreviewRequest;
 use App\Models\ProfileSnapshot;
 use Carbon\CarbonImmutable;
@@ -39,19 +40,25 @@ class CoverLetterController extends Controller
             CarbonImmutable::now(config('lamaran.timezone')),
         );
 
-        $pages = $pdf->render($draft->text)['pages'];
-        $warnings = $draft->warnings;
-        if ($pages > 1) {
-            $warnings[] = 'Surat lebih dari satu halaman';
-        }
+        $check = $pdf->inspect($draft->text);
 
         return response()->json([
             'text' => $draft->text,
             'paragraph' => $draft->paragraph->value,
-            'warnings' => $warnings,
+            'warnings' => [...$draft->warnings, ...$check['warnings']],
+            // Bagian peringatan yang bergantung pada teks; diukur ulang setelah teks diedit.
+            'pdf_warnings' => $check['warnings'],
             'filename' => $draft->filename,
-            'pages' => $pages,
+            'pages' => $check['pages'],
         ]);
+    }
+
+    /**
+     * Mengukur ulang teks yang sudah diedit: jumlah halaman dan karakter yang tidak bisa tampil.
+     */
+    public function measure(CoverLetterMeasureRequest $request, CoverLetterPdf $pdf): JsonResponse
+    {
+        return response()->json($pdf->inspect($request->validated('text')));
     }
 
     public function pdf(CoverLetterDownloadRequest $request, CoverLetterPdf $pdf): Response

@@ -203,6 +203,15 @@ class CoverLetterBuilderTest extends TestCase
         $this->assertSame('Surat_Lamaran_'.rtrim(substr(str_repeat('Abcde_', 20), 0, 50), '_').'_Backend_Developer.pdf', $draft->filename);
     }
 
+    public function test_karakter_tak_terlihat_dari_salinan_dibuang(): void
+    {
+        $draft = $this->build(['company' => "PT\u{200B} Maju Jaya", 'reason' => "Alasan\u{FEFF} saya."]);
+
+        $this->assertStringNotContainsString("\u{200B}", $draft->text);
+        $this->assertStringNotContainsString("\u{FEFF}", $draft->text);
+        $this->assertStringContainsString("Yth. Bapak/Ibu Pimpinan HRD\nPT Maju Jaya\n", $draft->text);
+    }
+
     public function test_input_berkurung_kurawal_tidak_diganti(): void
     {
         $draft = $this->build(['reason' => 'Saya suka {posisi} ini.']);

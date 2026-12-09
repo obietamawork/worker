@@ -72,8 +72,8 @@ final class CoverLetterBuilder
         // Langkah 5: semua isian diisi dalam satu kali strtr, jadi input yang berisi "{posisi}" tidak ikut diganti.
         $text = strtr($template, [
             '{tanggal}' => $today->locale($format->value)->translatedFormat('j F Y'),
-            '{nama_perusahaan}' => trim($input->company),
-            '{posisi}' => trim($input->position),
+            '{nama_perusahaan}' => (string) $this->clean($input->company),
+            '{posisi}' => (string) $this->clean($input->position),
             '{alamat_perusahaan}' => $address ?? '',
             '{penerima}' => $this->clean($input->recipient) ?? config('lamaran.default_recipient')[$format->value],
             '{sumber_lowongan}' => $source ?? '',
@@ -108,7 +108,7 @@ final class CoverLetterBuilder
 
     private function clean(?string $value): ?string
     {
-        $value = trim((string) $value);
+        $value = trim(PdfText::stripInvisible((string) $value));
 
         return $value === '' ? null : $value;
     }

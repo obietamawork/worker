@@ -15,4 +15,5 @@ Route::post('/pengaturan/impor', [SettingsController::class, 'import'])->name('s
 
 Route::get('/cover-letter', [CoverLetterController::class, 'create'])->name('cover-letter.create');
 Route::post('/cover-letter/preview', [CoverLetterController::class, 'preview'])->name('cover-letter.preview');
+Route::post('/cover-letter/measure', [CoverLetterController::class, 'measure'])->name('cover-letter.measure');
 Route::post('/cover-letter/pdf', [CoverLetterController::class, 'pdf'])->name('cover-letter.pdf');

@@ -118,6 +118,40 @@ class CoverLetterPageTest extends TestCase
         $this->assertContains('Surat lebih dari satu halaman', $response->json('warnings'));
     }
 
+    public function test_pratinjau_memperingatkan_karakter_yang_tidak_bisa_tampil(): void
+    {
+        $this->importFixture();
+
+        $response = $this->postJson('/cover-letter/preview', ['reason' => 'Nilai ≥ 90 ✓'] + $this->valid)->assertOk();
+
+        $warning = 'Karakter berikut tidak bisa tampil di PDF dan akan menjadi "?": ≥ ✓';
+        $this->assertContains($warning, $response->json('warnings'));
+        $this->assertSame([$warning], $response->json('pdf_warnings'));
+    }
+
+    public function test_ukur_ulang_teks_yang_diedit(): void
+    {
+        $this->postJson('/cover-letter/measure', ['text' => "Surat pendek\n\nHormat saya"])
+            ->assertOk()
+            ->assertExactJson(['pages' => 1, 'warnings' => []]);
+
+        $long = $this->postJson('/cover-letter/measure', ['text' => str_repeat("Paragraf panjang hasil edit.\n\n", 80).'Nilai ≥ 90'])
+            ->assertOk();
+
+        $this->assertGreaterThan(1, $long->json('pages'));
+        $this->assertSame([
+            'Surat lebih dari satu halaman',
+            'Karakter berikut tidak bisa tampil di PDF dan akan menjadi "?": ≥',
+        ], $long->json('warnings'));
+    }
+
+    public function test_ukur_ulang_menolak_teks_kosong(): void
+    {
+        $this->postJson('/cover-letter/measure', ['text' => ''])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['text']);
+    }
+
     public function test_unduh_pdf(): void
     {
         $response = $this->post('/cover-letter/pdf', ['text' => 'Isi', 'filename' => 'Surat_Lamaran_A_B.pdf'])

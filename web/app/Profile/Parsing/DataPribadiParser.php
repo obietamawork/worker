@@ -17,6 +17,7 @@ final class DataPribadiParser
      *     birth_place_date: string,
      *     birth_date: string,
      *     address: string,
+     *     nik: ?string,
      *     attachments: list<array{name: string, available: bool, expires_on: ?string}>,
      * }
      */
@@ -47,6 +48,7 @@ final class DataPribadiParser
             $problems[] = self::FILE.': baris tabel "Alamat lengkap" tidak ditemukan atau kosong';
         }
 
+        $nik = $this->nik($markdown, $problems);
         $attachments = $this->attachments($markdown, $problems);
 
         if ($problems !== []) {
@@ -57,8 +59,33 @@ final class DataPribadiParser
             'birth_place_date' => $birthPlaceDate,
             'birth_date' => $birthDate,
             'address' => $address,
+            'nik' => $nik,
             'attachments' => $attachments,
         ];
+    }
+
+    /**
+     * NIK opsional: null kalau barisnya tidak ada, kosong, atau masih berupa penanda "ISI SENDIRI".
+     *
+     * @param  list<string>  $problems
+     */
+    private function nik(string $markdown, array &$problems): ?string
+    {
+        $value = MarkdownText::tableValue($markdown, 'NIK');
+
+        if ($value === null || preg_match('/^ISI SENDIRI\b/iu', $value)) {
+            return null;
+        }
+
+        $nik = (string) preg_replace('/\s+/u', '', $value);
+
+        if (! preg_match('/^\d{16}$/', $nik)) {
+            $problems[] = self::FILE.': NIK harus 16 angka';
+
+            return null;
+        }
+
+        return $nik;
     }
 
     /**

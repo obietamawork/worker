@@ -62,4 +62,27 @@ class DataPribadiParserTest extends TestCase
             $this->assertStringContainsString('Alamat lengkap', $problems);
         }
     }
+
+    public function test_nik_opsional_dibaca_tanpa_spasi(): void
+    {
+        $withNik = str_replace('| Alamat lengkap |', "| NIK | 1234 5678 9012 3456 |\n| Alamat lengkap |", $this->fixture('DataPribadi.md'));
+        $this->assertSame('1234567890123456', (new DataPribadiParser)->parse($withNik)['nik']);
+
+        $this->assertNull((new DataPribadiParser)->parse($this->fixture('DataPribadi.md'))['nik']);
+
+        $placeholder = str_replace('| Alamat lengkap |', "| NIK | [ISI SENDIRI: 16 angka] |\n| Alamat lengkap |", $this->fixture('DataPribadi.md'));
+        $this->assertNull((new DataPribadiParser)->parse($placeholder)['nik']);
+    }
+
+    public function test_nik_bukan_16_angka_ditolak(): void
+    {
+        $md = str_replace('| Alamat lengkap |', "| NIK | 12345 |\n| Alamat lengkap |", $this->fixture('DataPribadi.md'));
+
+        try {
+            (new DataPribadiParser)->parse($md);
+            $this->fail('ProfileParseException tidak dilempar');
+        } catch (ProfileParseException $e) {
+            $this->assertStringContainsString('DataPribadi.md: NIK harus 16 angka', implode("\n", $e->problems()));
+        }
+    }
 }

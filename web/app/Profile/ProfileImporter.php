@@ -3,13 +3,14 @@
 namespace App\Profile;
 
 use App\Models\ProfileSnapshot;
+use App\Profile\Parsing\BankJawabanParser;
 use App\Profile\Parsing\CoverLetterParser;
 use App\Profile\Parsing\DataPribadiParser;
 use App\Profile\Parsing\ProfileParseException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Membaca CoverLetter.md dan DataPribadi.md, lalu menyimpannya sebagai satu snapshot.
+ * Membaca CoverLetter.md, DataPribadi.md, dan BankJawaban.md, lalu menyimpannya sebagai satu snapshot.
  */
 final class ProfileImporter
 {
@@ -17,9 +18,12 @@ final class ProfileImporter
 
     private const DATA_PRIBADI = 'DataPribadi.md';
 
+    private const BANK_JAWABAN = 'BankJawaban.md';
+
     public function __construct(
         private readonly CoverLetterParser $coverLetterParser,
         private readonly DataPribadiParser $dataPribadiParser,
+        private readonly BankJawabanParser $bankJawabanParser,
     ) {}
 
     /**
@@ -38,12 +42,17 @@ final class ProfileImporter
         $problems = [];
         $coverLetter = $this->parseFile($dir, self::COVER_LETTER, $this->coverLetterParser->parse(...), $problems);
         $dataPribadi = $this->parseFile($dir, self::DATA_PRIBADI, $this->dataPribadiParser->parse(...), $problems);
+        $bankJawaban = $this->parseFile($dir, self::BANK_JAWABAN, $this->bankJawabanParser->parse(...), $problems);
 
         if ($problems !== []) {
             throw new ProfileImportException($problems);
         }
 
-        return Profile::fromArray(['cover_letter' => $coverLetter, 'data_pribadi' => $dataPribadi]);
+        return Profile::fromArray([
+            'cover_letter' => $coverLetter,
+            'data_pribadi' => $dataPribadi,
+            'bank_jawaban' => $bankJawaban,
+        ]);
     }
 
     /**

@@ -75,6 +75,45 @@ class ProfileImportTest extends TestCase
         $this->assertSame('Klaten, 5 Maret 2002', ProfileSnapshot::current()->birthPlaceDate());
     }
 
+    public function test_bank_jawaban_ikut_diimpor(): void
+    {
+        config(['lamaran.profile_path' => $this->fixtureDir()]);
+        $this->artisan('profil:impor')->assertSuccessful();
+
+        $profile = ProfileSnapshot::current();
+        $this->assertSame('Data diri', $profile->answerBank()[0]['name']);
+        $this->assertSame('2002-03-05', $profile->birthDate()->toDateString());
+        $this->assertNull($profile->nik());
+        $this->assertSame(['CV', 'Pas foto', 'Ijazah S1', 'SKCK'], array_column($profile->attachments(), 'name'));
+    }
+
+    public function test_bank_jawaban_hilang_gagal_dan_snapshot_lama_tetap(): void
+    {
+        config(['lamaran.profile_path' => $this->fixtureDir()]);
+        $this->artisan('profil:impor')->assertSuccessful();
+
+        $this->tempDir = sys_get_temp_dir().'/profil-'.uniqid();
+        File::makeDirectory($this->tempDir);
+        File::copy($this->fixtureDir().'/CoverLetter.md', $this->tempDir.'/CoverLetter.md');
+        File::copy($this->fixtureDir().'/DataPribadi.md', $this->tempDir.'/DataPribadi.md');
+        config(['lamaran.profile_path' => $this->tempDir]);
+
+        $this->artisan('profil:impor')->expectsOutputToContain('BankJawaban.md tidak ditemukan')->assertFailed();
+        $this->assertSame(1, ProfileSnapshot::count());
+    }
+
+    public function test_snapshot_lama_tanpa_bank_jawaban_tetap_terbaca(): void
+    {
+        $data = app(ProfileImporter::class)->read($this->fixtureDir())->toArray();
+        unset($data['bank_jawaban'], $data['data_pribadi']['nik']);
+        ProfileSnapshot::create(['data' => $data, 'imported_at' => now()]);
+
+        $profile = ProfileSnapshot::current();
+        $this->assertNull($profile->answerBank());
+        $this->assertNull($profile->nik());
+        $this->assertSame(['CV', 'Pas foto', 'SKCK'], $profile->availableAttachments());
+    }
+
     public function test_folder_tidak_ada_memberi_pesan_jelas(): void
     {
         try {

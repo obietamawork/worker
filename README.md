@@ -10,6 +10,16 @@ Rancangan: [docs/superpowers/specs/2026-12-10-asisten-lamaran-design.md](docs/su
 
 Dokumen profil ada di `docs/profil/` (CV, cover letter, data pribadi). Folder ini **tidak pernah masuk git** (lihat `.gitignore`) dan dipasang ke container dalam mode hanya-baca di `/profil`.
 
+## Dokumen profil
+
+Aplikasi membaca tiga file wajib di `docs/profil/`:
+
+- `CoverLetter.md`: template surat Format A (Indonesia) dan Format B (Inggris), serta paragraf peran R1-R4.
+- `DataPribadi.md`: tempat/tanggal lahir, alamat, NIK (opsional), dan daftar dokumen lampiran.
+- `BankJawaban.md`: isian bank jawaban. Formatnya dijelaskan di [rencana 2](docs/superpowers/plans/2026-12-10-bank-jawaban.md#format-bankjawabanmd).
+
+Setelah mengubah salah satunya, buka **Pengaturan → Impor ulang dokumen**, atau jalankan `docker compose exec app php artisan profil:impor`. Kalau ada yang salah, impor dibatalkan dan semua masalahnya disebutkan beserta nomor barisnya; data lama tetap dipakai. Contoh dokumen fiktif ada di `web/tests/Fixtures/profil/`.
+
 ## Penyiapan pertama
 
 Hanya butuh Docker. Jalankan dari folder ini:

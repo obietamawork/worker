@@ -25,7 +25,7 @@ export default function SettingsIndex({ importedAt, profilePath }: Props) {
             <section className="mt-6 max-w-2xl rounded-lg border border-slate-200 bg-white p-5">
                 <h2 className="text-lg font-semibold">Dokumen profil</h2>
                 <p className="mt-1 text-sm text-slate-600">
-                    Surat dibuat dari CoverLetter.md dan DataPribadi.md. Setelah mengubah file itu, impor ulang di sini.
+                    Cover letter dan bank jawaban dibuat dari CoverLetter.md, DataPribadi.md, dan BankJawaban.md. Setelah mengubah file itu, impor ulang di sini.
                 </p>
 
                 <dl className="mt-4 grid grid-cols-[10rem_1fr] gap-y-2 text-sm">

@@ -27,12 +27,20 @@ export default function Home({ importedAt }: Props) {
                 )}
             </p>
 
-            <Link
-                href="/cover-letter"
-                className="mt-6 inline-block rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-            >
-                Buat Cover Letter
-            </Link>
+            <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                    href="/cover-letter"
+                    className="rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                    Buat Cover Letter
+                </Link>
+                <Link
+                    href="/bank-jawaban"
+                    className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-700"
+                >
+                    Buka Bank Jawaban
+                </Link>
+            </div>
         </AppLayout>
     );
 }

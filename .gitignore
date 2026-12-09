@@ -1,0 +1,7 @@
+# Data pribadi: tidak pernah masuk git
+docs/profil/
+docs/readme-prompts*.md
+
+# Rahasia dan file lokal
+.env
+.playwright-mcp/

@@ -84,6 +84,31 @@ class BankJawabanParserTest extends TestCase
         }
     }
 
+    public function test_penanda_isi_sendiri_yang_bukan_seluruh_isi_ditolak(): void
+    {
+        $md = "## Umum\n\n#### Mulai kerja (ID)\nSaya bisa mulai bekerja pada [ISI SENDIRI: tanggal].\n\n"
+            ."| Isian | ID | EN |\n|---|---|---|\n| Gaji | [ISI SENDIRI: angka] per bulan | |\n| Domisili | Klaten | isi sendiri: kota |\n";
+
+        try {
+            (new BankJawabanParser)->parse($md);
+            $this->fail('ProfileParseException tidak dilempar');
+        } catch (ProfileParseException $e) {
+            $this->assertSame([
+                'BankJawaban.md baris 3: penanda ISI SENDIRI harus menjadi seluruh isi, misalnya "[ISI SENDIRI: petunjuk]"',
+                'BankJawaban.md baris 8: penanda ISI SENDIRI harus menjadi seluruh isi, misalnya "[ISI SENDIRI: petunjuk]"',
+                'BankJawaban.md baris 9: penanda ISI SENDIRI harus menjadi seluruh isi, misalnya "[ISI SENDIRI: petunjuk]"',
+            ], $e->problems());
+        }
+    }
+
+    public function test_penanda_isi_sendiri_dua_baris_tetap_belum_diisi(): void
+    {
+        $item = (new BankJawabanParser)->parse("## Umum\n\n#### Mulai kerja (ID)\n[ISI SENDIRI: tanggal\nyang pasti]\n")[0]['groups'][0]['items'][0];
+
+        $this->assertTrue($item['pending']);
+        $this->assertSame("tanggal\nyang pasti", $item['id']);
+    }
+
     public function test_dokumen_tanpa_kategori_ditolak(): void
     {
         $this->expectException(ProfileParseException::class);

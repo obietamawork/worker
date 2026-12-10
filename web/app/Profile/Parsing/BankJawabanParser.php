@@ -16,7 +16,7 @@ final class BankJawabanParser
 {
     private const FILE = 'BankJawaban.md';
 
-    private const PENDING = '/^\[\s*ISI SENDIRI\s*:?\s*(.*?)\s*\]$/iu';
+    private const PENDING = '/^\[\s*ISI SENDIRI\s*:?\s*(.*?)\s*\]$/isu';
 
     /** @var list<array{name: string, groups: list<array{name: ?string, items: list<array>}>}> */
     private array $categories = [];
@@ -190,6 +190,7 @@ final class BankJawabanParser
         $text = str_replace('**', '', implode("\n", array_map('rtrim', $long['lines'])));
         $text = trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
         $value = $text === '' ? null : $text;
+        $this->checkPlaceholders([$value], $long['line']);
 
         $seen = $this->seen[$long['label']] ?? null;
 
@@ -263,7 +264,25 @@ final class BankJawabanParser
             return;
         }
 
+        $this->checkPlaceholders([$id, $en], $no);
         $this->addItem($label, $id === '' ? null : $id, $en === '' ? null : $en, false, null);
+    }
+
+    /**
+     * Penanda ISI SENDIRI hanya sah sebagai seluruh isi. Kalau terselip di dalam kalimat,
+     * isian itu akan tampil siap salin dan penandanya ikut tertempel di form.
+     *
+     * @param  list<?string>  $values
+     */
+    private function checkPlaceholders(array $values, int $no): void
+    {
+        foreach ($values as $value) {
+            if ($value !== null && preg_match('/ISI\s+SENDIRI/iu', $value) && ! preg_match(self::PENDING, $value)) {
+                $this->problem($no, 'penanda ISI SENDIRI harus menjadi seluruh isi, misalnya "[ISI SENDIRI: petunjuk]"');
+
+                return;
+            }
+        }
     }
 
     private function addItem(string $label, ?string $id, ?string $en, bool $long, ?int $limit): void

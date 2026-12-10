@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Satu API key untuk pencarian web dan model AI (rancangan induk 3). Tidak pernah dikirim ke antarmuka.
+    'openrouter' => [
+        'key' => env('OPENROUTER_API_KEY'),
+    ],
+
 ];

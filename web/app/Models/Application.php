@@ -6,6 +6,7 @@ use App\Applications\ApplicationStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
@@ -30,9 +31,11 @@ use Illuminate\Support\Facades\DB;
  * @property ?string $plain_letter_format
  * @property ?string $plain_letter_text
  * @property ?CarbonImmutable $plain_letter_saved_at
+ * @property ?int $vacancy_id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, ApplicationEvent> $events
+ * @property-read ?Vacancy $vacancy
  */
 class Application extends Model
 {
@@ -40,6 +43,7 @@ class Application extends Model
         'company', 'position', 'source', 'job_url', 'applied_on', 'notes', 'form_answers',
         'letter_format', 'letter_filename', 'letter_text', 'letter_saved_at',
         'plain_letter_format', 'plain_letter_text', 'plain_letter_saved_at',
+        'vacancy_id',
     ];
 
     protected $attributes = ['form_answers' => '[]'];
@@ -110,6 +114,12 @@ class Application extends Model
     public function events(): HasMany
     {
         return $this->hasMany(ApplicationEvent::class)->orderBy('happened_on')->orderBy('id');
+    }
+
+    /** @return BelongsTo<Vacancy, $this> */
+    public function vacancy(): BelongsTo
+    {
+        return $this->belongsTo(Vacancy::class);
     }
 
     private function recordStatus(ApplicationStatus $status, CarbonImmutable $on, ?string $note): ApplicationEvent

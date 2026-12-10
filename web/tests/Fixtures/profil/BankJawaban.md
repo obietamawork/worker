@@ -10,6 +10,9 @@ Dokumen contoh untuk test. Semua isi fiktif.
 | Nomor HP | +62 812-0000-0000 | |
 | Email | budi@contoh.test | |
 | LinkedIn | | |
+| Program studi | Teknik Informatika | Informatics Engineering |
+| IPK | 3,40 | 3.40 |
+| Tahun lulus | 2025 | |
 
 ## Pengalaman
 

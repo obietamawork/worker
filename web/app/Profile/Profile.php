@@ -16,11 +16,11 @@ final readonly class Profile
 {
     /**
      * @param  array{format_a: string, format_b: string, no_source_sentence: string, paragraphs: array<string, array{id: string, en: string}>, mt_sentence: array{id: string, en: string}, text_a?: string, text_b?: string, motivations?: array<string, array{id: string, en: string}>}  $coverLetter
-     *                                                                                                     text_a, text_b, dan motivations tidak ada di snapshot dari sebelum kalimat motivasi ada.
+     *                                                                                                                                                                                                                                                                                                  text_a, text_b, dan motivations tidak ada di snapshot dari sebelum kalimat motivasi ada.
      * @param  array{birth_place_date: string, birth_date: string, address: string, nik?: ?string, attachments: list<array{name: string, available: bool, expires_on: ?string}>}  $dataPribadi
      * @param  ?list<array>  $answerBank  Hasil BankJawabanParser; null untuk snapshot dari sebelum bank jawaban ada.
      * @param  ?array{id: array, en: array, photo: array{mime: string, base64: string}}  $cv  Hasil CvParser untuk CV.md (id)
-     *                                                                                          dan Resume.md (en) beserta foto; null untuk snapshot dari sebelum CV ada.
+     *                                                                                        dan Resume.md (en) beserta foto; null untuk snapshot dari sebelum CV ada.
      */
     private function __construct(
         private array $coverLetter,
@@ -87,6 +87,32 @@ final readonly class Profile
     public function answerBank(): ?array
     {
         return $this->answerBank;
+    }
+
+    /** Jawaban pertama di bank jawaban yang labelnya sama (huruf besar/kecil diabaikan): versi ID, atau EN bila ID kosong. */
+    public function answer(string $label): ?string
+    {
+        $wanted = mb_strtolower(trim($label));
+
+        foreach ($this->answerBank ?? [] as $category) {
+            foreach ($category['groups'] ?? [] as $group) {
+                foreach ($group['items'] ?? [] as $item) {
+                    if (mb_strtolower(trim((string) ($item['label'] ?? ''))) !== $wanted) {
+                        continue;
+                    }
+
+                    foreach ([$item['id'] ?? null, $item['en'] ?? null] as $value) {
+                        if (is_string($value) && trim($value) !== '') {
+                            return trim($value);
+                        }
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        return null;
     }
 
     public function template(LetterFormat $format): string

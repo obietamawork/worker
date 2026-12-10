@@ -39,7 +39,7 @@ class AnswerBankBuilderTest extends TestCase
         $items = collect($bank[0]['groups'][0]['items']);
 
         $this->assertSame(
-            ['Nama lengkap', 'Nomor HP', 'Email', 'LinkedIn', 'Tempat lahir', 'Tanggal lahir', 'Tanggal lahir (DD/MM/YYYY)', 'Usia (tahun)', 'Tempat, tanggal lahir', 'Alamat lengkap'],
+            ['Nama lengkap', 'Nomor HP', 'Email', 'LinkedIn', 'Program studi', 'IPK', 'Tahun lulus', 'Tempat lahir', 'Tanggal lahir', 'Tanggal lahir (DD/MM/YYYY)', 'Usia (tahun)', 'Tempat, tanggal lahir', 'Alamat lengkap'],
             $items->pluck('label')->all(),
         );
         $this->assertSame('Klaten', $items->firstWhere('label', 'Tempat lahir')['id']);

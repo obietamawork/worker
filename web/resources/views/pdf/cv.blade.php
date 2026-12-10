@@ -8,19 +8,24 @@
         @font-face { font-family: 'Source Sans 3'; font-weight: bold; font-style: normal; src: url('{{ $fontDir }}/SourceSans3-Bold.ttf') format('truetype'); }
         @font-face { font-family: 'Source Sans 3 Semibold'; font-weight: normal; font-style: normal; src: url('{{ $fontDir }}/SourceSans3-Semibold.ttf') format('truetype'); }
 
-        @page { margin: 1.6cm 1.8cm; }
+        @page { margin: 1.4cm 1.5cm; }
+        /*
+         * dompdf mengalikan line-height dengan tinggi huruf (ascender - descender, dikali
+         * font_height_ratio 1.1), bukan dengan ukuran huruf. Untuk Source Sans 3 hasilnya
+         * sekitar 1,44 kali ukuran huruf, jadi line-height 0.87 berarti jarak baris sekitar 1,25.
+         */
         body {
             margin: 0;
             font-family: 'Source Sans 3', sans-serif;
             font-size: 10pt;
-            line-height: 1.3;
+            line-height: 0.87;
             color: #1f2328;
         }
         a { color: inherit; text-decoration: none; }
         table { border-collapse: collapse; width: 100%; }
         td { padding: 0; vertical-align: top; }
 
-        .name { font-size: 24pt; font-weight: bold; color: #1e2a4a; line-height: 1.1; }
+        .name { font-size: 24pt; font-weight: bold; color: #1e2a4a; line-height: 0.76; }
         .title { font-family: 'Source Sans 3 Semibold', sans-serif; font-size: 12pt; color: #1e2a4a; margin-top: 3pt; }
         .contacts { font-size: 9.5pt; color: #555; margin-top: 7pt; }
         .sep { color: #b0b0b0; }
@@ -35,16 +40,17 @@
             letter-spacing: 0.8pt;
             border-bottom: 1.2pt solid #1e2a4a;
             padding-bottom: 2pt;
-            margin: 11pt 0 5pt 0;
+            margin: 9pt 0 4pt 0;
             page-break-after: avoid;
         }
-        table.entry { margin-top: 5pt; page-break-inside: avoid; }
+        /* Judul entri dan subjudulnya selalu ikut pindah halaman bersama baris pertama isinya. */
+        table.entry { margin-top: 4pt; page-break-inside: avoid; page-break-after: avoid; }
         table.entry td.t { font-weight: bold; }
         table.entry td.d { text-align: right; white-space: nowrap; color: #555; padding-left: 10pt; width: 1%; }
-        .subtitle { color: #555; }
+        .subtitle { color: #555; page-break-after: avoid; }
         p { margin: 2pt 0; }
         ul { margin: 2pt 0; padding-left: 13pt; }
-        li { margin: 0 0 1pt 0; }
+        li { margin: 0 0 0.5pt 0; }
     </style>
 </head>
 <body>

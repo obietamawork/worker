@@ -22,22 +22,14 @@ final class CvPdf
     }
 
     /**
+     * PDF untuk diunduh. Huruf di-subset supaya file kecil (sekitar 70 KB, bukan 700 KB),
+     * karena banyak portal lowongan membatasi unggahan 500 KB. Subset menambah sekitar 3 detik.
+     *
      * @return array{bytes: string, pages: int}
      */
     public function render(Profile $profile, CvKind $kind, CvLanguage $language, CvVariant $variant): array
     {
-        // dompdf menyimpan metrik huruf Source Sans 3 di sini saat pertama kali dipakai.
-        File::ensureDirectoryExists(storage_path('fonts'));
-
-        $pdf = Pdf::loadHTML($this->html($profile, $kind, $language, $variant))
-            ->setPaper('a4')
-            ->setOption([
-                // Isi CV berasal dari markdown pemilik: jangan pernah memuat file luar atau menjalankan kode.
-                'isRemoteEnabled' => false,
-                'isPhpEnabled' => false,
-                'isJavascriptEnabled' => false,
-                'chroot' => [resource_path('views/pdf'), resource_path('fonts')],
-            ]);
+        $pdf = $this->dompdf($this->html($profile, $kind, $language, $variant), subsetFonts: true);
 
         $bytes = $pdf->output();
 
@@ -45,6 +37,35 @@ final class CvPdf
             'bytes' => $bytes,
             'pages' => $pdf->getDomPDF()->getCanvas()->get_page_count(),
         ];
+    }
+
+    /**
+     * Jumlah halaman saja, untuk penghitungan setelah impor. Tanpa subset huruf, karena subset
+     * tidak mengubah tata letak dan delapan kali subset membuat impor sekitar 25 detik lebih lama.
+     */
+    public function pages(Profile $profile, CvKind $kind, CvLanguage $language, CvVariant $variant): int
+    {
+        $pdf = $this->dompdf($this->html($profile, $kind, $language, $variant), subsetFonts: false);
+        $pdf->render();
+
+        return $pdf->getDomPDF()->getCanvas()->get_page_count();
+    }
+
+    private function dompdf(string $html, bool $subsetFonts): \Barryvdh\DomPDF\PDF
+    {
+        // dompdf menyimpan metrik huruf Source Sans 3 di sini saat pertama kali dipakai.
+        File::ensureDirectoryExists(storage_path('fonts'));
+
+        return Pdf::loadHTML($html)
+            ->setPaper('a4')
+            ->setOption([
+                // Isi CV berasal dari markdown pemilik: jangan pernah memuat file luar atau menjalankan kode.
+                'isRemoteEnabled' => false,
+                'isPhpEnabled' => false,
+                'isJavascriptEnabled' => false,
+                'chroot' => [resource_path('views/pdf'), resource_path('fonts')],
+                'isFontSubsettingEnabled' => $subsetFonts,
+            ]);
     }
 
     /** Misalnya CV_Budi_Contoh_ID.pdf. Versi tidak disebut, karena perekrut ikut melihat nama file. */

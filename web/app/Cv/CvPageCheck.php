@@ -27,7 +27,7 @@ final class CvPageCheck
         $pages = [];
 
         foreach (self::combinations() as [$kind, $language, $variant]) {
-            $pages[self::key($kind, $language, $variant)] = $this->pdf->render($profile, $kind, $language, $variant)['pages'];
+            $pages[self::key($kind, $language, $variant)] = $this->pdf->pages($profile, $kind, $language, $variant);
         }
 
         return $pages;

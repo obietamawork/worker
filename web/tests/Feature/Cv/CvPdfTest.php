@@ -94,6 +94,31 @@ class CvPdfTest extends TestCase
         $this->assertSame(1, $out['pages']);
     }
 
+    public function test_pdf_kecil_karena_huruf_disubset(): void
+    {
+        // Banyak portal lowongan membatasi unggahan 500 KB sampai 1 MB. Tanpa subset,
+        // tiga file Source Sans 3 tertanam utuh dan PDF-nya sekitar 700 KB.
+        $bytes = $this->pdf()->render($this->profile(), CvKind::Cv, CvLanguage::Indonesian, CvVariant::Technology)['bytes'];
+
+        $this->assertLessThan(200_000, strlen($bytes));
+    }
+
+    public function test_jumlah_halaman_tanpa_unduhan_sama_dengan_hasil_unduhan(): void
+    {
+        // pages() dipakai saat impor dan tidak men-subset huruf supaya cepat; hasilnya harus sama dengan unduhan.
+        $data = $this->profile()->toArray();
+        $data['cv']['id']['sections'][1]['blocks'][] = [
+            'type' => 'bullets',
+            'items' => array_fill(0, 120, 'Menyusun laporan mingguan untuk tim dan memastikan setiap catatan bisa dibaca ulang oleh staf baru.'),
+        ];
+        $profile = Profile::fromArray($data);
+
+        $pages = $this->pdf()->pages($profile, CvKind::Cv, CvLanguage::Indonesian, CvVariant::Technology);
+
+        $this->assertGreaterThan(2, $pages);
+        $this->assertSame($this->pdf()->render($profile, CvKind::Cv, CvLanguage::Indonesian, CvVariant::Technology)['pages'], $pages);
+    }
+
     public function test_nama_file(): void
     {
         $profile = $this->profile();

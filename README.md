@@ -54,7 +54,9 @@ docker compose up -d
 
 Buka http://127.0.0.1:47821. Aplikasi hanya bisa dibuka dari laptop ini, karena port diikat ke `127.0.0.1` dan `[::1]`.
 
-Setelah mengubah kode PHP, view, atau `web/.env`, jalankan `docker compose restart app`. Setelah mengubah kode React, jalankan `docker compose run --rm node run build`.
+Perintah di atas juga menyalakan container `worker`, yang menjalankan pencarian lowongan (cek perusahaan pantauan dan mode AI) di belakang layar. Kalau halaman Lowongan menulis "Menunggu worker", jalankan `docker compose up -d worker`.
+
+Setelah mengubah kode PHP, view, atau `web/.env`, jalankan `docker compose restart app worker`. Setelah mengubah kode React, jalankan `docker compose run --rm node run build`.
 
 ## Test
 

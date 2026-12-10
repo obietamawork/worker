@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\VacancyHideRequest;
+use App\Http\Requests\VacancyUpdateRequest;
+use App\Models\ProfileSnapshot;
+use App\Models\Vacancy;
+use App\Models\VacancyRun;
+use App\Settings\AiSettings;
+use App\Vacancies\Checking\OwnerFacts;
+use App\Vacancies\RunStarter;
+use App\Vacancies\Searching\CostSummary;
+use App\Vacancies\VacancyPresenter;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class VacancyController extends Controller
+{
+    private const TABS = ['layak', 'tidak', 'sembunyi'];
+
+    /** Proses yang masih antre lebih lama dari ini berarti worker kemungkinan tidak berjalan. */
+    private const STUCK_SECONDS = 60;
+
+    public function __construct(private VacancyPresenter $presenter) {}
+
+    public function index(Request $request, CostSummary $costs): Response
+    {
+        $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'layak';
+        [$owner, $today] = [$this->owner(), $this->today()];
+
+        $counts = array_fill_keys(self::TABS, 0);
+        $rows = [];
+        $vacancies = Vacancy::with('application')
+            ->orderByRaw('deadline is null')
+            ->orderBy('deadline')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($vacancies as $vacancy) {
+            $row = $this->presenter->row($vacancy, $owner, $today);
+            $rowTab = $this->presenter->tab($row);
+            $counts[$rowTab]++;
+            if ($rowTab === $tab) {
+                $rows[] = $row;
+            }
+        }
+
+        $ai = AiSettings::load();
+
+        return Inertia::render('Vacancies/Index', [
+            'tab' => $tab,
+            'vacancies' => $rows,
+            'counts' => $counts,
+            'profileReady' => $owner !== null,
+            'runs' => ['pantauan' => $this->latestRun('pantauan'), 'ai' => $this->latestRun('ai')],
+            'ai' => [
+                'enabled' => $ai->enabled,
+                'key_present' => AiSettings::keyPresent(),
+                'estimate' => '±US$'.$this->usd($ai->pricePerSearch() * $ai->perRun),
+            ],
+            'cost' => ['today' => $costs->today(), 'month' => $costs->month()],
+        ]);
+    }
+
+    public function show(Vacancy $vacancy): Response
+    {
+        $vacancy->load('application');
+
+        return Inertia::render('Vacancies/Show', [
+            'vacancy' => $this->presenter->detail($vacancy, $this->owner(), $this->today()),
+        ]);
+    }
+
+    public function update(VacancyUpdateRequest $request, Vacancy $vacancy): RedirectResponse
+    {
+        $vacancy->update($request->validated());
+
+        return back()->with('flash.success', 'Lowongan diperbarui.');
+    }
+
+    public function hide(VacancyHideRequest $request, Vacancy $vacancy): RedirectResponse
+    {
+        $vacancy->update(['hidden_reason' => $request->validated('reason'), 'hidden_at' => now()]);
+
+        return back()->with('flash.success', 'Lowongan disembunyikan.');
+    }
+
+    public function unhide(Vacancy $vacancy): RedirectResponse
+    {
+        $vacancy->update(['hidden_reason' => null, 'hidden_at' => null]);
+
+        return back()->with('flash.success', 'Lowongan ditampilkan lagi.');
+    }
+
+    public function checkWatched(RunStarter $starter): RedirectResponse
+    {
+        return $starter->start('pantauan') === null
+            ? back()->with('flash.error', 'Proses masih berjalan.')
+            : back()->with('flash.success', 'Pengecekan dimulai.');
+    }
+
+    public function searchAi(RunStarter $starter): RedirectResponse
+    {
+        if (! AiSettings::load()->enabled) {
+            return back()->with('flash.error', 'Mode AI belum dinyalakan di Pengaturan.');
+        }
+        if (! AiSettings::keyPresent()) {
+            return back()->with('flash.error', 'API key OpenRouter belum diisi di web/.env.');
+        }
+
+        return $starter->start('ai') === null
+            ? back()->with('flash.error', 'Proses masih berjalan.')
+            : back()->with('flash.success', 'Pencarian AI dimulai.');
+    }
+
+    private function owner(): ?OwnerFacts
+    {
+        $profile = ProfileSnapshot::current();
+
+        return $profile === null ? null : OwnerFacts::fromProfile($profile);
+    }
+
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now('Asia/Jakarta')->startOfDay();
+    }
+
+    /** @return ?array<string, mixed> */
+    private function latestRun(string $kind): ?array
+    {
+        $run = VacancyRun::where('kind', $kind)->latest('id')->first();
+        if ($run === null) {
+            return null;
+        }
+
+        return [
+            'id' => $run->id,
+            'status' => $run->status,
+            'message' => $run->message,
+            'summary' => $run->summary,
+            'created_at' => $run->created_at?->toIso8601String(),
+            'finished_at' => $run->finished_at?->toIso8601String(),
+            'stuck' => $run->status === 'queued' && $run->created_at !== null && $run->created_at->lt(now()->subSeconds(self::STUCK_SECONDS)),
+        ];
+    }
+
+    /** Angka dolar dengan koma desimal: 0.01 → "0,01", 0.003 → "0,003". */
+    private function usd(float $value): string
+    {
+        $text = rtrim(rtrim(number_format($value, 4, ',', '.'), '0'), ',');
+        [$whole, $decimals] = array_pad(explode(',', $text), 2, '');
+
+        return $whole.','.str_pad($decimals, 2, '0');
+    }
+}

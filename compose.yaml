@@ -16,7 +16,25 @@ services:
       - "[::1]:${APP_PORT:-47821}:8000"
     environment:
       PHP_CLI_SERVER_WORKERS: "4"
-    # Setelah mengubah kode PHP, view, atau .env: docker compose restart app
+      # Harus lebih lama dari batas waktu job pencarian (1500 detik), supaya job panjang tidak diulang di tengah jalan.
+      DB_QUEUE_RETRY_AFTER: "1800"
+    # Setelah mengubah kode PHP, view, atau .env: docker compose restart app worker
+    restart: unless-stopped
+
+  # Menjalankan pencarian lowongan (cek pantauan dan mode AI) di belakang layar. Tanpa port.
+  worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    image: worker-app:dev
+    volumes:
+      - ./web:/var/www/html
+      - sqlite-data:/var/www/data
+      - ./docs/profil:/profil:ro
+    environment:
+      DB_QUEUE_RETRY_AFTER: "1800"
+    command: ["php", "artisan", "queue:work", "--tries=1", "--timeout=1500", "--sleep=3"]
+    # Setelah mengubah kode PHP, view, atau .env: docker compose restart app worker
     restart: unless-stopped
 
   node:

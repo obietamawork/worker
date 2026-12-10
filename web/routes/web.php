@@ -5,6 +5,7 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\CoverLetterController;
 use App\Http\Controllers\CvController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\VacancyController;
 use App\Models\ProfileSnapshot;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -39,3 +40,11 @@ Route::post('/cover-letter/preview', [CoverLetterController::class, 'preview'])-
 Route::post('/cover-letter/measure', [CoverLetterController::class, 'measure'])->name('cover-letter.measure');
 Route::post('/cover-letter/pdf', [CoverLetterController::class, 'pdf'])->name('cover-letter.pdf');
 Route::post('/cover-letter/teks', [CoverLetterController::class, 'recordText'])->name('cover-letter.text');
+
+Route::get('/lowongan', [VacancyController::class, 'index'])->name('vacancies.index');
+Route::post('/lowongan/cek-pantauan', [VacancyController::class, 'checkWatched'])->name('vacancies.check-watched');
+Route::post('/lowongan/cari-ai', [VacancyController::class, 'searchAi'])->name('vacancies.search-ai');
+Route::get('/lowongan/{vacancy}', [VacancyController::class, 'show'])->whereNumber('vacancy')->name('vacancies.show');
+Route::put('/lowongan/{vacancy}', [VacancyController::class, 'update'])->whereNumber('vacancy')->name('vacancies.update');
+Route::post('/lowongan/{vacancy}/sembunyikan', [VacancyController::class, 'hide'])->whereNumber('vacancy')->name('vacancies.hide');
+Route::post('/lowongan/{vacancy}/tampilkan', [VacancyController::class, 'unhide'])->whereNumber('vacancy')->name('vacancies.unhide');

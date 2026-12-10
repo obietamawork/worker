@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { copyText } from '../../clipboard';
 import AppLayout from '../../layouts/AppLayout';
 
 type Tone = 'normal' | 'muted' | 'warning' | 'danger';
@@ -40,36 +41,6 @@ function readLang(): Lang {
     } catch {
         return 'id';
     }
-}
-
-/** Menyalin ke clipboard. Kalau Clipboard API gagal, pakai cara lama lewat textarea tersembunyi. */
-async function copyText(text: string): Promise<boolean> {
-    try {
-        if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(text);
-            return true;
-        }
-    } catch {
-        // lanjut ke cara lama
-    }
-
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-
-    let ok = false;
-    try {
-        ok = document.execCommand('copy');
-    } catch {
-        ok = false;
-    }
-    area.remove();
-
-    return ok;
 }
 
 /** Teks yang tampil dan disalin untuk bahasa terpilih, beserta bahasa yang belum ada versinya. */

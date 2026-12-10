@@ -61,4 +61,6 @@ export type ApplicationDetail = {
     form_answers: FormAnswer[];
     events: ApplicationEventRow[];
     letter: { format: 'id' | 'en' | null; filename: string | null; saved_on: string | null } | null;
+    /** Versi teks untuk kolom isian, tersimpan saat disalin dari form cover letter. */
+    plain_letter: { format: 'id' | 'en' | null; text: string; saved_on: string | null } | null;
 };

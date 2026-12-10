@@ -48,7 +48,7 @@ class ApplicationController extends Controller
                 'status_label' => $application->status->label(),
                 'applied_on' => $application->applied_on?->toDateString(),
                 'updated_on' => $application->updated_at->setTimezone(config('lamaran.timezone'))->toDateString(),
-                'has_letter' => $application->letter_text !== null,
+                'has_letter' => $application->letter_text !== null || $application->plain_letter_text !== null,
             ]);
 
         return Inertia::render('Applications/Index', [
@@ -105,6 +105,11 @@ class ApplicationController extends Controller
                     'format' => $application->letter_format,
                     'filename' => $application->letter_filename,
                     'saved_on' => $application->letter_saved_at?->setTimezone($timezone)->toDateString(),
+                ],
+                'plain_letter' => $application->plain_letter_text === null ? null : [
+                    'format' => $application->plain_letter_format,
+                    'text' => $application->plain_letter_text,
+                    'saved_on' => $application->plain_letter_saved_at?->setTimezone($timezone)->toDateString(),
                 ],
             ],
             'statuses' => ApplicationStatus::options(),

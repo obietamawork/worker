@@ -69,4 +69,17 @@ class ApplicationListTest extends TestCase
 
         $this->assertSame(0, Application::count());
     }
+
+    public function test_lamaran_dengan_versi_teks_ditandai_punya_surat(): void
+    {
+        Application::open(
+            ['company' => 'PT Teks', 'position' => 'AI Engineer', 'plain_letter_text' => 'Teks kolom isian', 'plain_letter_format' => 'id'],
+            ApplicationStatus::Prepared,
+            CarbonImmutable::parse('2026-12-01'),
+        );
+
+        $this->get('/lamaran')->assertInertia(fn (Assert $p) => $p
+            ->where('applications.0.company', 'PT Teks')
+            ->where('applications.0.has_letter', true));
+    }
 }

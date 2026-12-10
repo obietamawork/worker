@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useEffect, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
     badgeBase,
     formatDate,
@@ -10,6 +10,7 @@ import {
     type StatusOption,
     type StatusValue,
 } from '../../applications';
+import { copyText } from '../../clipboard';
 import Field from '../../components/Field';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -23,6 +24,32 @@ const FORMAT_LABEL = { id: 'Indonesia', en: 'Inggris' } as const;
 
 const cardClass = 'rounded-lg border border-slate-200 bg-white p-5';
 const primaryButton = 'rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60';
+
+/** Versi teks yang disalin dari form cover letter. Menyalin di sini tidak mencatat ulang lamaran. */
+function PlainLetter({ letter, separated }: { letter: NonNullable<ApplicationDetail['plain_letter']>; separated: boolean }) {
+    const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+    async function copy() {
+        setCopyState((await copyText(letter.text)) ? 'copied' : 'failed');
+        window.setTimeout(() => setCopyState('idle'), 2000);
+    }
+
+    return (
+        <div className={`mt-2 space-y-1 text-sm text-slate-700 ${separated ? 'border-t border-slate-200 pt-3' : ''}`}>
+            <p className="font-medium">Versi teks untuk kolom isian</p>
+            {letter.format && <p>Format: {FORMAT_LABEL[letter.format]}</p>}
+            {letter.saved_on && <p className="text-slate-500">Disimpan {formatDate(letter.saved_on)}</p>}
+            <textarea readOnly value={letter.text} className="mt-1 h-40 w-full rounded-md border border-slate-300 bg-slate-50 p-2 text-xs leading-relaxed" />
+            <div className="flex items-center gap-3">
+                <button type="button" onClick={copy} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                    Salin
+                </button>
+                {copyState === 'copied' && <span className="text-xs text-teal-700">Tersalin</span>}
+                {copyState === 'failed' && <span className="text-xs text-red-700">Gagal menyalin</span>}
+            </div>
+        </div>
+    );
+}
 
 export default function Show({ application, statuses, today }: Props) {
     const details = useForm({
@@ -256,7 +283,7 @@ export default function Show({ application, statuses, today }: Props) {
 
                     <section className={cardClass}>
                         <h2 className="text-lg font-semibold">Surat</h2>
-                        {application.letter ? (
+                        {application.letter && (
                             <div className="mt-2 space-y-1 text-sm text-slate-700">
                                 {application.letter.format && <p>Format: {FORMAT_LABEL[application.letter.format]}</p>}
                                 {application.letter.filename && <p className="break-all">{application.letter.filename}</p>}
@@ -268,7 +295,9 @@ export default function Show({ application, statuses, today }: Props) {
                                     Unduh surat
                                 </a>
                             </div>
-                        ) : (
+                        )}
+                        {application.plain_letter && <PlainLetter letter={application.plain_letter} separated={application.letter !== null} />}
+                        {!application.letter && !application.plain_letter && (
                             <p className="mt-2 text-sm text-slate-600">Belum ada surat untuk lamaran ini.</p>
                         )}
                     </section>

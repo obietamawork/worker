@@ -106,4 +106,32 @@ class ApplicationDetailTest extends TestCase
         $this->assertSame(0, Application::count());
         $this->get("/lamaran/{$app->id}")->assertNotFound();
     }
+
+    public function test_detail_menampilkan_versi_teks(): void
+    {
+        $app = Application::open(
+            ['company' => 'PT Teks', 'position' => 'AI Engineer', 'plain_letter_text' => 'Teks kolom isian', 'plain_letter_format' => 'en', 'plain_letter_saved_at' => CarbonImmutable::parse('2026-12-03 09:00')],
+            ApplicationStatus::Prepared,
+            CarbonImmutable::parse('2026-12-03'),
+        );
+
+        $this->get("/lamaran/{$app->id}")->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('application.letter', null)
+            ->where('application.plain_letter.text', 'Teks kolom isian')
+            ->where('application.plain_letter.format', 'en')
+            ->where('application.plain_letter.saved_on', '2026-12-03'));
+
+        $this->get("/lamaran/{$app->id}/surat")->assertNotFound();
+    }
+
+    public function test_detail_menampilkan_surat_pdf_dan_versi_teks(): void
+    {
+        $app = $this->makeApplication();
+        $app->fill(['plain_letter_text' => 'Teks kolom isian', 'plain_letter_format' => 'id'])->save();
+
+        $this->get("/lamaran/{$app->id}")->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('application.letter.filename', 'Surat_Lamaran_PT_Maju_Jaya_Backend_Developer.pdf')
+            ->where('application.plain_letter.text', 'Teks kolom isian'));
+        $this->get("/lamaran/{$app->id}/surat")->assertOk();
+    }
 }

@@ -1,0 +1,235 @@
+import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { useEffect } from 'react';
+import { badgeBase, statusBadgeClass } from '../../applications';
+import AppLayout from '../../layouts/AppLayout';
+import {
+    checkChip,
+    sourceLabel,
+    STUCK_MESSAGE,
+    vacancyHeading,
+    type Run,
+    type RunKind,
+    type VacancyRow,
+    type VacancyTab,
+} from '../../vacancies';
+
+type Props = {
+    tab: VacancyTab;
+    vacancies: VacancyRow[];
+    counts: Record<VacancyTab, number>;
+    profileReady: boolean;
+    runs: Record<RunKind, Run | null>;
+    ai: { enabled: boolean; key_present: boolean; estimate: string };
+    cost: { today: number; month: number };
+};
+
+const TABS: { value: VacancyTab; label: string }[] = [
+    { value: 'layak', label: 'Layak' },
+    { value: 'tidak', label: 'Tidak memenuhi' },
+    { value: 'sembunyi', label: 'Disembunyikan' },
+];
+
+const RUN_LABEL: Record<RunKind, string> = { pantauan: 'Cek pantauan', ai: 'Cari dengan AI' };
+
+const isActive = (run: Run | null) => run !== null && (run.status === 'queued' || run.status === 'running');
+
+const usd = (value: number) => `US$${value.toFixed(4)}`;
+
+function RunLine({ kind, run }: { kind: RunKind; run: Run | null }) {
+    if (run === null) return null;
+
+    let text = run.message ?? '';
+    let className = 'text-slate-600';
+    if (run.stuck) {
+        text = STUCK_MESSAGE;
+        className = 'text-amber-800';
+    } else if (isActive(run)) {
+        text = 'Sedang berjalan…';
+        className = 'text-sky-800';
+    } else if (run.status === 'failed') {
+        className = 'text-red-700';
+    }
+
+    return (
+        <p className={`text-sm ${className}`}>
+            <span className="font-medium text-slate-700">{RUN_LABEL[kind]}:</span> {text}
+        </p>
+    );
+}
+
+function hide(v: VacancyRow) {
+    const reason = window.prompt('Alasan menyembunyikan lowongan ini?', 'Tidak tertarik');
+    if (reason === null || reason.trim() === '') return;
+
+    router.post(`/lowongan/${v.id}/sembunyikan`, { reason: reason.trim() }, { preserveScroll: true });
+}
+
+function VacancyCard({ v, tab }: { v: VacancyRow; tab: VacancyTab }) {
+    const heading = vacancyHeading(v);
+
+    return (
+        <li className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        {v.days_left !== null && (
+                            <span className={v.days_left <= 3 ? 'font-semibold text-red-700' : 'text-slate-600'}>⏰ {v.days_left} hari</span>
+                        )}
+                        <span className={`${badgeBase} ${v.source === 'ai' ? 'bg-violet-100 text-violet-800' : 'bg-teal-100 text-teal-800'}`}>
+                            {sourceLabel(v.source)}
+                        </span>
+                        <span>{v.domain}</span>
+                        {v.application && (
+                            <span className={`${badgeBase} ${statusBadgeClass[v.application.status]}`}>{v.application.status_label}</span>
+                        )}
+                    </div>
+
+                    <Link href={`/lowongan/${v.id}`} className="mt-1 block font-medium text-slate-900 hover:underline">
+                        {heading.text}
+                    </Link>
+                    {heading.incomplete && <p className="text-xs text-amber-800">Perusahaan/posisi belum terbaca.</p>}
+                    {v.location && <p className="text-sm text-slate-600">{v.location}</p>}
+
+                    <p className="mt-1 text-sm text-slate-700">{v.salary ?? 'Gaji tidak dicantumkan'}</p>
+
+                    {v.checks.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                            {v.checks.map((c) => (
+                                <span key={c.key} title={c.detail} className={`${badgeBase} ${checkChip[c.result].className}`}>
+                                    {checkChip[c.result].icon} {c.label}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    {v.bond && <p className="mt-2 text-sm text-red-700">⚠ Ikatan dinas: {v.bond}</p>}
+                    {v.diploma_hold && <p className="mt-1 text-sm text-red-700">⚠ Penahanan ijazah: {v.diploma_hold}</p>}
+                    {v.read_status === 'gagal' && <p className="mt-2 text-sm text-red-700">Gagal dibaca: {v.read_error}</p>}
+                    {tab === 'sembunyi' && v.hidden_reason && <p className="mt-2 text-sm text-slate-500">Disembunyikan: {v.hidden_reason}</p>}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <a
+                        href={v.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50"
+                    >
+                        ↗ Link
+                    </a>
+                    <Link href={`/lowongan/${v.id}`} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+                        Detail
+                    </Link>
+                    {tab === 'sembunyi' ? (
+                        v.hidden_reason !== 'Batas waktu lewat' && (
+                            <button
+                                type="button"
+                                onClick={() => router.post(`/lowongan/${v.id}/tampilkan`, {}, { preserveScroll: true })}
+                                className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50"
+                            >
+                                Tampilkan
+                            </button>
+                        )
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => hide(v)}
+                            className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-600 hover:bg-slate-50"
+                        >
+                            Sembunyikan
+                        </button>
+                    )}
+                </div>
+            </div>
+        </li>
+    );
+}
+
+export default function Index({ tab, vacancies, counts, profileReady, runs, ai, cost }: Props) {
+    const running = isActive(runs.pantauan) || isActive(runs.ai);
+    const { start, stop } = usePoll(3000, { only: ['runs', 'vacancies', 'counts', 'cost'] }, { autoStart: false });
+
+    useEffect(() => {
+        if (running) start();
+        else stop();
+    }, [running, start, stop]);
+
+    const aiReady = ai.enabled && ai.key_present;
+    const aiHint = !ai.enabled ? 'Nyalakan mode AI di Pengaturan dulu.' : !ai.key_present ? 'Isi OPENROUTER_API_KEY di web/.env dulu.' : undefined;
+
+    const visitTab = (value: VacancyTab) =>
+        router.get('/lowongan', value === 'layak' ? {} : { tab: value }, { preserveState: true, preserveScroll: true, replace: true });
+
+    return (
+        <AppLayout>
+            <Head title="Lowongan" />
+            <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-semibold">Lowongan</h1>
+                <div className="ml-auto flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        disabled={isActive(runs.pantauan)}
+                        onClick={() => router.post('/lowongan/cek-pantauan', {}, { preserveScroll: true })}
+                        className="rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Cek perusahaan pantauan
+                    </button>
+                    <button
+                        type="button"
+                        disabled={!aiReady || isActive(runs.ai)}
+                        title={aiHint}
+                        onClick={() => router.post('/lowongan/cari-ai', {}, { preserveScroll: true })}
+                        className="rounded-md border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Cari dengan AI ({ai.estimate})
+                    </button>
+                </div>
+            </div>
+
+            <p className="mt-2 text-xs text-slate-500">
+                Biaya AI hari ini {usd(cost.today)} · bulan ini {usd(cost.month)}
+            </p>
+            {!aiReady && aiHint && <p className="mt-1 text-xs text-slate-500">{aiHint}</p>}
+
+            {(runs.pantauan || runs.ai) && (
+                <div className="mt-3 space-y-1 rounded-md border border-slate-200 bg-white px-4 py-3">
+                    <RunLine kind="pantauan" run={runs.pantauan} />
+                    <RunLine kind="ai" run={runs.ai} />
+                </div>
+            )}
+
+            {!profileReady && (
+                <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    Dokumen profil belum diimpor, jadi syarat lowongan belum bisa dicek. Buka Pengaturan → Impor dokumen.
+                </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-1 border-b border-slate-200">
+                {TABS.map((t) => (
+                    <button
+                        key={t.value}
+                        type="button"
+                        onClick={() => visitTab(t.value)}
+                        className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+                            t.value === tab ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        {t.label} <span className="text-xs text-slate-500">{counts[t.value]}</span>
+                    </button>
+                ))}
+            </div>
+
+            {vacancies.length === 0 ? (
+                <p className="mt-6 rounded-md border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-600">
+                    Belum ada lowongan. Tambahkan perusahaan pantauan di Pengaturan, atau nyalakan mode AI.
+                </p>
+            ) : (
+                <ul className="mt-4 space-y-3">
+                    {vacancies.map((v) => (
+                        <VacancyCard key={v.id} v={v} tab={tab} />
+                    ))}
+                </ul>
+            )}
+        </AppLayout>
+    );
+}

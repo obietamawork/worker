@@ -30,6 +30,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     </Link>
                     <nav className="flex items-center gap-1">
                         <NavLink href="/">Beranda</NavLink>
+                        <NavLink href="/lowongan">Lowongan</NavLink>
                         <NavLink href="/bank-jawaban">Bank Jawaban</NavLink>
                         <NavLink href="/lamaran">Lamaran</NavLink>
                         <NavLink href="/pengaturan">Pengaturan</NavLink>

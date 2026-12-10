@@ -23,6 +23,9 @@ type Preview = {
 
 type Measure = { pages: number; warnings: string[] };
 
+/** Isian yang dipakai untuk pratinjau yang sedang tampil; ikut dikirim saat Unduh PDF untuk mencatat lamaran. */
+type LetterFor = { company: string; position: string; format: Format; source: string };
+
 type Errors = Record<string, string[]>;
 
 function csrfToken(): string {
@@ -55,6 +58,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
     const [paragraph, setParagraph] = useState('');
 
     const [preview, setPreview] = useState<Preview | null>(null);
+    const [letterFor, setLetterFor] = useState<LetterFor | null>(null);
     const [text, setText] = useState('');
     const [errors, setErrors] = useState<Errors>({});
     const [message, setMessage] = useState<string | null>(null);
@@ -161,6 +165,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
 
             setErrors({});
             setPreview(body as Preview);
+            setLetterFor({ company, position, format, source });
             setText(body.text);
         } catch {
             setMessage('Tidak bisa menghubungi server. Pastikan aplikasi masih berjalan.');
@@ -299,13 +304,22 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                             {measuring || pages === undefined ? 'menghitung halaman…' : `${pages} halaman`}
                             {edited && ' (sudah diedit)'} · {preview.filename}
                         </span>
-                        <form method="post" action="/cover-letter/pdf" className="ml-auto">
+                        <form method="post" action="/cover-letter/pdf" className="ml-auto text-right">
                             <input type="hidden" name="_token" value={csrfToken()} />
                             <input type="hidden" name="text" value={text} />
                             <input type="hidden" name="filename" value={preview.filename} />
+                            {letterFor && (
+                                <>
+                                    <input type="hidden" name="company" value={letterFor.company} />
+                                    <input type="hidden" name="position" value={letterFor.position} />
+                                    <input type="hidden" name="format" value={letterFor.format} />
+                                    <input type="hidden" name="source" value={letterFor.source} />
+                                </>
+                            )}
                             <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                                 Unduh PDF
                             </button>
+                            <p className="mt-1 text-xs text-slate-500">Surat yang diunduh otomatis tercatat di Lamaran dengan status Disiapkan.</p>
                         </form>
                     </div>
 

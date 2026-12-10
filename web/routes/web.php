@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnswerBankController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\CoverLetterController;
+use App\Http\Controllers\CvController;
 use App\Http\Controllers\SettingsController;
 use App\Models\ProfileSnapshot;
 use Illuminate\Support\Facades\Route;
@@ -10,7 +11,13 @@ use Inertia\Inertia;
 
 Route::get('/', fn () => Inertia::render('Home', [
     'importedAt' => ProfileSnapshot::latestImportedAtLabel(),
+    'cv' => ProfileSnapshot::cvSummary(),
 ]))->name('home');
+
+Route::get('/dokumen/{kind}/{lang}', [CvController::class, 'download'])
+    ->whereIn('kind', ['cv', 'resume'])
+    ->whereIn('lang', ['id', 'en'])
+    ->name('cv.download');
 
 Route::get('/pengaturan', [SettingsController::class, 'index'])->name('settings');
 Route::post('/pengaturan/impor', [SettingsController::class, 'import'])->name('settings.import');

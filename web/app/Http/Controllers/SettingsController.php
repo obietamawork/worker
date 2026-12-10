@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Cv\CvPageCheck;
 use App\Models\ProfileSnapshot;
 use App\Profile\ProfileImporter;
 use App\Profile\ProfileImportException;
@@ -19,7 +20,7 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function import(ProfileImporter $importer): RedirectResponse
+    public function import(ProfileImporter $importer, CvPageCheck $pageCheck): RedirectResponse
     {
         try {
             $importer->import(config('lamaran.profile_path'));
@@ -30,6 +31,13 @@ class SettingsController extends Controller
             );
         }
 
-        return redirect('/pengaturan')->with('flash.success', 'Dokumen profil berhasil diimpor.');
+        $warnings = $pageCheck->recordLatest();
+        $message = 'Dokumen profil berhasil diimpor.';
+
+        if ($warnings !== []) {
+            $message .= ' Perhatikan: '.implode('; ', $warnings).'.';
+        }
+
+        return redirect('/pengaturan')->with('flash.success', $message);
     }
 }

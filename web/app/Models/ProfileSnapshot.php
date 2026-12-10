@@ -11,18 +11,20 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property array $data
  * @property CarbonImmutable $imported_at
+ * @property ?array<string, int> $cv_pages Jumlah halaman CV/Resume per kombinasi; null kalau belum dihitung.
  */
 class ProfileSnapshot extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['data', 'imported_at'];
+    protected $fillable = ['data', 'imported_at', 'cv_pages'];
 
     protected function casts(): array
     {
         return [
             'data' => 'array',
             'imported_at' => 'immutable_datetime',
+            'cv_pages' => 'array',
         ];
     }
 
@@ -31,6 +33,28 @@ class ProfileSnapshot extends Model
         $latest = static::query()->latest('id')->first();
 
         return $latest === null ? null : Profile::fromArray($latest->data);
+    }
+
+    /** @return ?array<string, int> Jumlah halaman CV/Resume dari snapshot terbaru, atau null. */
+    public static function currentCvPages(): ?array
+    {
+        return static::query()->latest('id')->first()?->cv_pages;
+    }
+
+    /**
+     * Data kartu "Dokumen lamaran" di Beranda: null kalau snapshot terbaru belum memuat CV.
+     *
+     * @return ?array{pages: ?array<string, int>}
+     */
+    public static function cvSummary(): ?array
+    {
+        $latest = static::query()->latest('id')->first();
+
+        if ($latest === null || ! Profile::fromArray($latest->data)->hasCv()) {
+            return null;
+        }
+
+        return ['pages' => $latest->cv_pages];
     }
 
     public static function latestImportedAt(): ?CarbonImmutable

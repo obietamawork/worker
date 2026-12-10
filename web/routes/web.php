@@ -4,9 +4,11 @@ use App\Http\Controllers\AnswerBankController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\CoverLetterController;
 use App\Http\Controllers\CvController;
+use App\Http\Controllers\SearchKeywordController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\VacancyActionController;
 use App\Http\Controllers\VacancyController;
+use App\Http\Controllers\WatchedPageController;
 use App\Models\ProfileSnapshot;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -23,6 +25,13 @@ Route::get('/dokumen/{kind}/{lang}', [CvController::class, 'download'])
 
 Route::get('/pengaturan', [SettingsController::class, 'index'])->name('settings');
 Route::post('/pengaturan/impor', [SettingsController::class, 'import'])->name('settings.import');
+Route::put('/pengaturan/ai', [SettingsController::class, 'updateAi'])->name('settings.ai');
+Route::post('/pengaturan/kata-kunci', [SearchKeywordController::class, 'store'])->name('keywords.store');
+Route::put('/pengaturan/kata-kunci/{keyword}', [SearchKeywordController::class, 'update'])->whereNumber('keyword')->name('keywords.update');
+Route::delete('/pengaturan/kata-kunci/{keyword}', [SearchKeywordController::class, 'destroy'])->whereNumber('keyword')->name('keywords.destroy');
+Route::post('/pengaturan/pantauan', [WatchedPageController::class, 'store'])->name('watched.store');
+Route::put('/pengaturan/pantauan/{page}', [WatchedPageController::class, 'update'])->whereNumber('page')->name('watched.update');
+Route::delete('/pengaturan/pantauan/{page}', [WatchedPageController::class, 'destroy'])->whereNumber('page')->name('watched.destroy');
 
 Route::get('/bank-jawaban', [AnswerBankController::class, 'index'])->name('answer-bank');
 

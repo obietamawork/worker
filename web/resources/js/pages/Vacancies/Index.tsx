@@ -32,6 +32,8 @@ const TABS: { value: VacancyTab; label: string }[] = [
 
 const RUN_LABEL: Record<RunKind, string> = { pantauan: 'Cek pantauan', ai: 'Cari dengan AI' };
 
+type Suggestion = { domain: string; url: string };
+
 const isActive = (run: Run | null) => run !== null && (run.status === 'queued' || run.status === 'running');
 
 const usd = (value: number) => `US$${value.toFixed(4)}`;
@@ -211,6 +213,7 @@ export default function Index({ tab, vacancies, counts, profileReady, runs, ai, 
         else stop();
     }, [running, start, stop]);
 
+    const suggestions = isActive(runs.ai) ? [] : ((runs.ai?.summary?.suggestions as Suggestion[] | undefined) ?? []);
     const aiReady = ai.enabled && ai.key_present;
     const aiHint = !ai.enabled ? 'Nyalakan mode AI di Pengaturan dulu.' : !ai.key_present ? 'Isi OPENROUTER_API_KEY di web/.env dulu.' : undefined;
 
@@ -252,6 +255,20 @@ export default function Index({ tab, vacancies, counts, profileReady, runs, ai, 
                 <div className="mt-3 space-y-1 rounded-md border border-slate-200 bg-white px-4 py-3">
                     <RunLine kind="pantauan" run={runs.pantauan} />
                     <RunLine kind="ai" run={runs.ai} />
+                    {suggestions.length > 0 && (
+                        <p className="flex flex-wrap items-center gap-2 pt-1 text-sm text-slate-600">
+                            <span>Pantau gratis untuk berikutnya:</span>
+                            {suggestions.map((s) => (
+                                <Link
+                                    key={s.domain}
+                                    href={`/pengaturan?pantau=${encodeURIComponent(s.url)}#pantauan`}
+                                    className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                                >
+                                    Pantau {s.domain}
+                                </Link>
+                            ))}
+                        </p>
+                    )}
                 </div>
             )}
 

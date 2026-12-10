@@ -1,6 +1,6 @@
 # Asisten Lamaran
 
-Aplikasi pribadi untuk membantu melamar kerja: membuat cover letter PDF dari dokumen profil dan menyediakan bank jawaban siap salin untuk mengisi form di situs karier. Pelacak lamaran serta pencarian dan penilaian lowongan menyusul. Aplikasi ini hanya berjalan di laptop sendiri, tanpa login.
+Aplikasi pribadi untuk membantu melamar kerja: membuat cover letter PDF dari dokumen profil dan menyediakan bank jawaban siap salin untuk mengisi form di situs karier, serta mencatat setiap lamaran beserta riwayat statusnya. Pencarian dan penilaian lowongan menyusul. Aplikasi ini hanya berjalan di laptop sendiri, tanpa login.
 
 **Stack:** PHP 8.4, Laravel 13, SQLite, Inertia + React + TypeScript, Tailwind CSS 4, Docker Compose.
 

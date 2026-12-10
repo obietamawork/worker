@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\CoverLetter\LetterFormat;
+use Illuminate\Validation\Rule;
+
 class CoverLetterDownloadRequest extends CoverLetterMeasureRequest
 {
     public function rules(): array
@@ -10,6 +13,11 @@ class CoverLetterDownloadRequest extends CoverLetterMeasureRequest
             ...parent::rules(),
             // Nama file ikut ke header Content-Disposition: hanya karakter aman.
             'filename' => ['required', 'string', 'max:200', 'regex:/^[A-Za-z0-9_\-]+\.pdf$/D'],
+            // Data surat yang sedang tampil, untuk mencatat lamaran. Opsional: halaman lama tidak mengirimnya.
+            'company' => ['nullable', 'string', 'max:150'],
+            'position' => ['nullable', 'string', 'max:150'],
+            'format' => ['nullable', Rule::enum(LetterFormat::class)],
+            'source' => ['nullable', 'string', 'max:150'],
         ];
     }
 

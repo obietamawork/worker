@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Applications\LetterRecorder;
 use App\CoverLetter\CoverLetterBuilder;
 use App\CoverLetter\CoverLetterPdf;
+use App\CoverLetter\LetterFormat;
 use App\CoverLetter\RoleCode;
 use App\Http\Requests\CoverLetterDownloadRequest;
 use App\Http\Requests\CoverLetterMeasureRequest;
@@ -14,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Throwable;
 
 class CoverLetterController extends Controller
 {
@@ -61,11 +64,34 @@ class CoverLetterController extends Controller
         return response()->json($pdf->inspect($request->validated('text')));
     }
 
-    public function pdf(CoverLetterDownloadRequest $request, CoverLetterPdf $pdf): Response
+    public function pdf(CoverLetterDownloadRequest $request, CoverLetterPdf $pdf, LetterRecorder $recorder): Response
     {
         $filename = $request->validated('filename');
+        $text = $request->validated('text');
+        $bytes = $pdf->render($text)['bytes'];
 
-        return response($pdf->render($request->validated('text'))['bytes'], 200, [
+        $company = $request->validated('company');
+        $position = $request->validated('position');
+        $format = $request->enum('format', LetterFormat::class);
+
+        // Pencatatan lamaran tidak boleh menggagalkan unduhan: kalau gagal, PDF tetap dikirim dan kesalahannya dicatat di log.
+        if ($company !== null && $position !== null && $format !== null) {
+            try {
+                $recorder->record(
+                    $company,
+                    $position,
+                    $format,
+                    $filename,
+                    $text,
+                    $request->validated('source'),
+                    CarbonImmutable::now(config('lamaran.timezone')),
+                );
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);

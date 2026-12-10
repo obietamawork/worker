@@ -40,6 +40,12 @@ export default function Home({ importedAt }: Props) {
                 >
                     Buka Bank Jawaban
                 </Link>
+                <Link
+                    href="/lamaran"
+                    className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-700"
+                >
+                    Lihat Lamaran
+                </Link>
             </div>
         </AppLayout>
     );

@@ -1,20 +1,32 @@
 import { Head, Link } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { copyText } from '../../clipboard';
 import AppLayout from '../../layouts/AppLayout';
 
 type Format = 'id' | 'en';
 type Paragraph = { code: string; label: string };
+type Tab = 'surat' | 'teks';
+type CopyNote = { tone: 'ok' | 'warn' | 'error'; text: string };
+
+/** Nilai dropdown "Tanpa kalimat motivasi", sama dengan CoverLetterPreviewRequest::WITHOUT_MOTIVATION. */
+const WITHOUT_MOTIVATION = 'tanpa';
 
 type Props = {
     profileReady: boolean;
     attachments: string[];
     paragraphs: Paragraph[];
+    motivations: Paragraph[];
     defaults: { recipient: Record<Format, string> };
 };
 
 type Preview = {
     text: string;
     paragraph: string;
+    motivation: string | null;
+    /** Versi teks untuk kolom isian; null kalau snapshot profil belum memuat template versi teks. */
+    plain_text: string | null;
+    /** Isi {alasan_tertarik}: alasan dari form lalu kalimat motivasi. */
+    reason_text: string;
     warnings: string[];
     pdf_warnings: string[];
     filename: string;
@@ -45,7 +57,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
     );
 }
 
-export default function CoverLetterCreate({ profileReady, attachments, paragraphs, defaults }: Props) {
+export default function CoverLetterCreate({ profileReady, attachments, paragraphs, motivations, defaults }: Props) {
     const [company, setCompany] = useState('');
     const [position, setPosition] = useState('');
     const [format, setFormat] = useState<Format>('id');
@@ -56,10 +68,14 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
     const [adText, setAdText] = useState('');
     const [reason, setReason] = useState('');
     const [paragraph, setParagraph] = useState('');
+    const [motivation, setMotivation] = useState('');
 
     const [preview, setPreview] = useState<Preview | null>(null);
     const [letterFor, setLetterFor] = useState<LetterFor | null>(null);
     const [text, setText] = useState('');
+    const [plainText, setPlainText] = useState('');
+    const [tab, setTab] = useState<Tab>('surat');
+    const [copyNote, setCopyNote] = useState<CopyNote | null>(null);
     const [errors, setErrors] = useState<Errors>({});
     const [message, setMessage] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -67,6 +83,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
     const [measuring, setMeasuring] = useState(false);
 
     const edited = preview !== null && text !== preview.text;
+    const editedPlain = preview !== null && preview.plain_text !== null && plainText !== preview.plain_text;
 
     // Setelah teks diedit, ukur ulang jumlah halaman dan karakter yang tidak bisa tampil di PDF.
     useEffect(() => {
@@ -125,7 +142,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
         setChecked((current) => (current.includes(name) ? current.filter((a) => a !== name) : [...current, name]));
     }
 
-    async function runPreview(paragraphChoice = paragraph) {
+    async function runPreview(paragraphChoice = paragraph, motivationChoice = motivation) {
         setBusy(true);
         setMessage(null);
 
@@ -148,6 +165,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                     ad_text: adText,
                     reason,
                     paragraph: paragraphChoice || null,
+                    motivation: motivationChoice || null,
                 }),
             });
             const body = await response.json();
@@ -167,6 +185,8 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
             setPreview(body as Preview);
             setLetterFor({ company, position, format, source });
             setText(body.text);
+            setPlainText(body.plain_text ?? '');
+            setCopyNote(null);
         } catch {
             setMessage('Tidak bisa menghubungi server. Pastikan aplikasi masih berjalan.');
         } finally {
@@ -174,9 +194,9 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
         }
     }
 
-    // Pratinjau baru menimpa teks: tanyakan dulu kalau teks sudah diedit.
+    // Pratinjau baru menimpa teks di kedua tab: tanyakan dulu kalau salah satunya sudah diedit.
     function confirmDiscardEdits(): boolean {
-        return !edited || window.confirm('Perubahan manual di pratinjau akan hilang. Lanjutkan?');
+        return !(edited || editedPlain) || window.confirm('Perubahan manual di pratinjau akan hilang. Lanjutkan?');
     }
 
     function submit(event: FormEvent) {
@@ -196,7 +216,48 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
         }
     }
 
+    function changeMotivation(value: string) {
+        if (preview && !confirmDiscardEdits()) {
+            return;
+        }
+        setMotivation(value);
+        if (preview) {
+            void runPreview(paragraph, value);
+        }
+    }
+
+    /**
+     * Menyalin, lalu mencatat lamaran dengan isi kotak versi teks. Pencatatan memakai isian pratinjau yang sedang tampil
+     * (letterFor), bukan isian form yang mungkin sudah diubah. Gagal mencatat tidak membatalkan salinan.
+     */
+    async function copyAndRecord(value: string) {
+        if (!letterFor) {
+            return;
+        }
+        if (!(await copyText(value))) {
+            setCopyNote({ tone: 'error', text: 'Gagal menyalin. Pilih teksnya lalu salin manual.' });
+            return;
+        }
+        setCopyNote({ tone: 'ok', text: 'Tersalin.' });
+
+        try {
+            const response = await fetch('/cover-letter/teks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                body: JSON.stringify({ ...letterFor, text: plainText }),
+            });
+            setCopyNote(
+                response.ok
+                    ? { tone: 'ok', text: 'Tersalin. Tercatat di Lamaran sebagai Disiapkan.' }
+                    : { tone: 'warn', text: 'Teks tersalin, tetapi gagal dicatat di Lamaran.' },
+            );
+        } catch {
+            setCopyNote({ tone: 'warn', text: 'Teks tersalin, tetapi gagal dicatat di Lamaran.' });
+        }
+    }
+
     const autoLabel = preview && !paragraph ? paragraphs.find((p) => p.code === preview.paragraph) : undefined;
+    const autoMotivation = preview && !motivation && preview.motivation ? motivations.find((m) => m.code === preview.motivation) : undefined;
     // Peringatan surat (mis. SKCK) tetap; peringatan halaman/karakter mengikuti teks terakhir.
     const letterWarnings = preview ? preview.warnings.filter((w) => !preview.pdf_warnings.includes(w)) : [];
     const textWarnings = edited ? (measured?.warnings ?? []) : (preview?.pdf_warnings ?? []);
@@ -280,7 +341,21 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                     </select>
                 </Field>
 
-                <div className="flex items-end justify-end">
+                <Field label="Kalimat motivasi" error={errors.motivation?.[0]}>
+                    <select className={inputClass} value={motivation} onChange={(e) => changeMotivation(e.target.value)}>
+                        <option value="">
+                            Otomatis{autoMotivation ? `: ${autoMotivation.code} ${autoMotivation.label}` : ' (dari judul posisi)'}
+                        </option>
+                        {motivations.map((m) => (
+                            <option key={m.code} value={m.code}>
+                                {m.code} {m.label}
+                            </option>
+                        ))}
+                        <option value={WITHOUT_MOTIVATION}>Tanpa kalimat motivasi</option>
+                    </select>
+                </Field>
+
+                <div className="flex items-end justify-end md:col-span-2">
                     <button
                         type="submit"
                         disabled={busy}
@@ -299,28 +374,54 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                 <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
                     <div className="flex flex-wrap items-center gap-3">
                         <h2 className="text-lg font-semibold">Pratinjau (bisa diedit)</h2>
-                        <span className="text-xs text-slate-500">
-                            {text.length} karakter ·{' '}
-                            {measuring || pages === undefined ? 'menghitung halaman…' : `${pages} halaman`}
-                            {edited && ' (sudah diedit)'} · {preview.filename}
-                        </span>
-                        <form method="post" action="/cover-letter/pdf" className="ml-auto text-right">
-                            <input type="hidden" name="_token" value={csrfToken()} />
-                            <input type="hidden" name="text" value={text} />
-                            <input type="hidden" name="filename" value={preview.filename} />
-                            {letterFor && (
-                                <>
-                                    <input type="hidden" name="company" value={letterFor.company} />
-                                    <input type="hidden" name="position" value={letterFor.position} />
-                                    <input type="hidden" name="format" value={letterFor.format} />
-                                    <input type="hidden" name="source" value={letterFor.source} />
-                                </>
-                            )}
-                            <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
-                                Unduh PDF
+                        {tab === 'surat' && (
+                            <>
+                                <span className="text-xs text-slate-500">
+                                    {text.length} karakter ·{' '}
+                                    {measuring || pages === undefined ? 'menghitung halaman…' : `${pages} halaman`}
+                                    {edited && ' (sudah diedit)'} · {preview.filename}
+                                </span>
+                                <form method="post" action="/cover-letter/pdf" className="ml-auto text-right">
+                                    <input type="hidden" name="_token" value={csrfToken()} />
+                                    <input type="hidden" name="text" value={text} />
+                                    <input type="hidden" name="filename" value={preview.filename} />
+                                    {letterFor && (
+                                        <>
+                                            <input type="hidden" name="company" value={letterFor.company} />
+                                            <input type="hidden" name="position" value={letterFor.position} />
+                                            <input type="hidden" name="format" value={letterFor.format} />
+                                            <input type="hidden" name="source" value={letterFor.source} />
+                                        </>
+                                    )}
+                                    <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                                        Unduh PDF
+                                    </button>
+                                    <p className="mt-1 text-xs text-slate-500">Surat yang diunduh otomatis tercatat di Lamaran dengan status Disiapkan.</p>
+                                </form>
+                            </>
+                        )}
+                    </div>
+
+                    <div role="tablist" aria-label="Bentuk surat" className="mt-3 flex gap-1 border-b border-slate-200 text-sm">
+                        {(
+                            [
+                                ['surat', 'Surat (PDF)'],
+                                ['teks', 'Teks untuk kolom isian'],
+                            ] as const
+                        ).map(([value, label]) => (
+                            <button
+                                key={value}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === value}
+                                onClick={() => setTab(value)}
+                                className={`-mb-px border-b-2 px-3 py-2 font-medium ${
+                                    tab === value ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                {label}
                             </button>
-                            <p className="mt-1 text-xs text-slate-500">Surat yang diunduh otomatis tercatat di Lamaran dengan status Disiapkan.</p>
-                        </form>
+                        ))}
                     </div>
 
                     {warnings.length > 0 && (
@@ -331,12 +432,70 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                         </ul>
                     )}
 
-                    <textarea
-                        className="mt-3 h-[36rem] w-full rounded-md border border-slate-300 p-3 font-mono text-sm leading-relaxed"
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        spellCheck={false}
-                    />
+                    {tab === 'surat' && (
+                        <textarea
+                            className="mt-3 h-[36rem] w-full rounded-md border border-slate-300 p-3 font-mono text-sm leading-relaxed"
+                            value={text}
+                            onChange={(e) => setText(e.target.value)}
+                            spellCheck={false}
+                        />
+                    )}
+
+                    {tab === 'teks' &&
+                        (preview.plain_text === null ? (
+                            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                                Impor ulang dokumen profil di Pengaturan untuk memakai kalimat motivasi dan versi teks.{' '}
+                                <Link href="/pengaturan" className="font-medium underline">
+                                    Buka Pengaturan
+                                </Link>
+                            </p>
+                        ) : (
+                            <div className="mt-3 space-y-2">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span className="text-xs text-slate-500">
+                                        {plainText.length} karakter{editedPlain && ' (sudah diedit)'}
+                                    </span>
+                                    <div className="ml-auto flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            disabled={plainText.trim() === ''}
+                                            onClick={() => void copyAndRecord(plainText)}
+                                            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+                                        >
+                                            Salin semua
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={preview.reason_text === ''}
+                                            onClick={() => void copyAndRecord(preview.reason_text)}
+                                            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                                        >
+                                            Salin alasan + motivasi
+                                        </button>
+                                    </div>
+                                </div>
+                                {copyNote && (
+                                    <p
+                                        className={`text-sm ${
+                                            copyNote.tone === 'ok' ? 'text-teal-700' : copyNote.tone === 'warn' ? 'text-amber-700' : 'text-red-700'
+                                        }`}
+                                    >
+                                        {copyNote.text}
+                                    </p>
+                                )}
+                                <textarea
+                                    className="h-[28rem] w-full rounded-md border border-slate-300 p-3 text-sm leading-relaxed"
+                                    value={plainText}
+                                    onChange={(e) => setPlainText(e.target.value)}
+                                />
+                                <div className="text-xs text-slate-500">
+                                    <p className="font-medium">
+                                        Yang disalin tombol "Salin alasan + motivasi" ({preview.reason_text.length} karakter):
+                                    </p>
+                                    <p className="mt-1 whitespace-pre-line">{preview.reason_text || '(kosong)'}</p>
+                                </div>
+                            </div>
+                        ))}
                 </section>
             )}
         </AppLayout>

@@ -27,6 +27,13 @@ class RoleParagraphSelectorTest extends TestCase
         $this->assertSame(RoleCode::R4, $this->s->select('Account Executive', null));
     }
 
+    public function test_rnd_memakai_r2(): void
+    {
+        $this->assertSame(RoleCode::R2, $this->s->select('R&D Engineer', null));
+        $this->assertSame(RoleCode::R2, $this->s->select('Research and Development Staff', null));
+        $this->assertSame(RoleCode::R2, $this->s->select('AI Research Engineer', null));
+    }
+
     public function test_judul_developer_tidak_terpengaruh_kata_sambil_lalu_di_iklan(): void
     {
         $this->assertSame(RoleCode::R1, $this->s->select('Web Developer', 'Bekerja sama dengan tim sales; memakai tools AI'));

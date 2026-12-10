@@ -7,6 +7,7 @@ namespace App\CoverLetter;
  *
  * Judul posisi diperiksa lebih dulu. Teks iklan baru dipakai kalau judul tidak cocok dengan
  * aturan mana pun, karena iklan developer sering menyebut "sales" atau "AI" secara sambil lalu.
+ * Lowongan R&D memakai R2 selama belum ada paragraf R&D sendiri.
  */
 final class RoleParagraphSelector
 {
@@ -21,10 +22,11 @@ final class RoleParagraphSelector
         [RoleCode::R4, '/\bMT\b/'],
         [RoleCode::R3, '/\b(solutions? engineer|implementation|technical consultant)\b/i'],
         [RoleCode::R2, '/\b(AI|LLM|machine learning|generative AI|chatbot|NLP)\b/i'],
+        [RoleCode::R2, '/(\bR&D\b|\bresearch\b|\briset\b|\bpenelitian\b)/i'],
     ];
 
-    /** Hanya untuk judul posisi. */
-    private const TITLE_R1 = '/\b(developer|programmer|software engineer|back-?end|front-?end|full ?stack|web)\b/i';
+    /** Judul posisi developer: dipakai tanpa melihat teks iklan. Hanya untuk judul posisi, juga dipakai MotivationSelector. */
+    public const DEVELOPER_TITLE = '/\b(developer|programmer|software engineer|back-?end|front-?end|full ?stack|web)\b/i';
 
     public function select(string $position, ?string $adText): RoleCode
     {
@@ -33,7 +35,7 @@ final class RoleParagraphSelector
             return $fromTitle;
         }
 
-        if (preg_match(self::TITLE_R1, $position)) {
+        if (preg_match(self::DEVELOPER_TITLE, $position)) {
             return RoleCode::R1;
         }
 

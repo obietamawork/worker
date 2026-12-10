@@ -7,8 +7,16 @@ namespace App\Profile\Parsing;
  */
 final class MarkdownText
 {
+    /**
+     * Akhir baris menjadi LF, dan BOM UTF-8 di awal file dibuang. Notepad ("UTF-8 with BOM")
+     * dan PowerShell 5.1 menulis BOM, yang membuat baris pertama tidak cocok dengan polanya.
+     */
     public static function normalize(string $markdown): string
     {
+        if (str_starts_with($markdown, "\u{FEFF}")) {
+            $markdown = substr($markdown, strlen("\u{FEFF}"));
+        }
+
         return str_replace(["\r\n", "\r"], "\n", $markdown);
     }
 

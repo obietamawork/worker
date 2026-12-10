@@ -108,6 +108,14 @@ class CvParserTest extends TestCase
         $this->assertSame($this->parse($lf), $this->parse($crlf));
     }
 
+    public function test_bom_utf8_dari_notepad_atau_powershell_terbaca_sama(): void
+    {
+        $lf = $this->fixture('CV.md');
+
+        $this->assertSame($this->parse($lf), $this->parse("\u{FEFF}".$lf));
+        $this->assertSame($this->parse($lf), $this->parse("\u{FEFF}".str_replace("\n", "\r\n", $lf)));
+    }
+
     public function test_resume_inggris_terbaca(): void
     {
         $resume = $this->parse($this->fixture('Resume.md'), 'Resume.md');

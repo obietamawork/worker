@@ -6,6 +6,7 @@ use App\Applications\LetterRecorder;
 use App\CoverLetter\CoverLetterBuilder;
 use App\CoverLetter\CoverLetterPdf;
 use App\CoverLetter\LetterFormat;
+use App\CoverLetter\MotivationCode;
 use App\CoverLetter\RoleCode;
 use App\Http\Requests\CoverLetterDownloadRequest;
 use App\Http\Requests\CoverLetterMeasureRequest;
@@ -31,6 +32,10 @@ class CoverLetterController extends Controller
                 fn (RoleCode $code) => ['code' => $code->value, 'label' => $code->label()],
                 RoleCode::cases(),
             ),
+            'motivations' => array_map(
+                fn (MotivationCode $code) => ['code' => $code->value, 'label' => $code->label()],
+                MotivationCode::cases(),
+            ),
             'defaults' => ['recipient' => config('lamaran.default_recipient')],
         ]);
     }
@@ -48,6 +53,10 @@ class CoverLetterController extends Controller
         return response()->json([
             'text' => $draft->text,
             'paragraph' => $draft->paragraph->value,
+            'motivation' => $draft->motivation?->value,
+            // Versi teks untuk kolom isian, dan isi {alasan_tertarik} untuk tombol "Salin alasan + motivasi".
+            'plain_text' => $draft->plainText,
+            'reason_text' => $draft->reasonText,
             'warnings' => [...$draft->warnings, ...$check['warnings']],
             // Bagian peringatan yang bergantung pada teks; diukur ulang setelah teks diedit.
             'pdf_warnings' => $check['warnings'],

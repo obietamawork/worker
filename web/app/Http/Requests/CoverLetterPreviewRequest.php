@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\CoverLetter\CoverLetterInput;
 use App\CoverLetter\LetterFormat;
+use App\CoverLetter\MotivationCode;
 use App\CoverLetter\RoleCode;
 use App\Models\ProfileSnapshot;
 use App\Profile\Profile;
@@ -13,6 +14,9 @@ use Illuminate\Validation\Rule;
 
 class CoverLetterPreviewRequest extends FormRequest
 {
+    /** Nilai pilihan "Tanpa kalimat motivasi". */
+    public const WITHOUT_MOTIVATION = 'tanpa';
+
     private ?Profile $profile = null;
 
     public function authorize(): bool
@@ -48,6 +52,7 @@ class CoverLetterPreviewRequest extends FormRequest
             'ad_text' => ['nullable', 'string', 'max:20000'],
             'reason' => ['nullable', 'string', 'max:600'],
             'paragraph' => ['nullable', Rule::enum(RoleCode::class)],
+            'motivation' => ['nullable', Rule::in([...array_column(MotivationCode::cases(), 'value'), self::WITHOUT_MOTIVATION])],
         ];
     }
 
@@ -61,6 +66,7 @@ class CoverLetterPreviewRequest extends FormRequest
             'attachments.*.in' => 'Lampiran ":input" tidak ada di daftar dokumen berstatus "ada" di DataPribadi.md.',
             'format' => 'Format surat harus Indonesia atau Inggris.',
             'paragraph' => 'Paragraf harus salah satu dari R1-R4.',
+            'motivation' => 'Kalimat motivasi harus salah satu dari M1-M7 atau "tanpa".',
         ];
     }
 
@@ -77,6 +83,7 @@ class CoverLetterPreviewRequest extends FormRequest
             'ad_text' => 'teks iklan',
             'reason' => 'alasan tertarik',
             'paragraph' => 'paragraf',
+            'motivation' => 'kalimat motivasi',
         ];
     }
 
@@ -98,6 +105,8 @@ class CoverLetterPreviewRequest extends FormRequest
             adText: $this->validated('ad_text'),
             reason: $this->validated('reason'),
             paragraph: RoleCode::tryFrom((string) $this->validated('paragraph')),
+            motivation: MotivationCode::tryFrom((string) $this->validated('motivation')),
+            withoutMotivation: $this->validated('motivation') === self::WITHOUT_MOTIVATION,
         );
     }
 }

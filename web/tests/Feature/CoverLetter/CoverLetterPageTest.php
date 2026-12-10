@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\CoverLetter;
 
+use App\CoverLetter\CoverLetterBuilder;
+use App\Models\ProfileSnapshot;
+use App\Profile\ProfileImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\ReadsProfileFixtures;
@@ -46,6 +49,8 @@ class CoverLetterPageTest extends TestCase
             ->where('attachments', ['CV', 'Pas foto', 'SKCK'])
             ->where('paragraphs.0', ['code' => 'R1', 'label' => 'Developer / Software Engineer'])
             ->has('paragraphs', 4)
+            ->has('motivations', 7)
+            ->where('motivations.6', ['code' => 'M7', 'label' => 'R&D'])
             ->where('defaults.recipient', ['id' => 'Bapak/Ibu Pimpinan HRD', 'en' => 'Hiring Team']));
     }
 
@@ -95,6 +100,50 @@ class CoverLetterPageTest extends TestCase
             ->assertJsonPath('filename', 'Surat_Lamaran_PT_Maju_Jaya_Backend_Developer.pdf')
             ->assertJsonPath('pages', 1)
             ->assertJsonPath('warnings', []);
+    }
+
+    public function test_pratinjau_mengembalikan_motivasi_dan_versi_teks(): void
+    {
+        $this->importFixture();
+
+        $response = $this->postJson('/cover-letter/preview', $this->valid)
+            ->assertOk()
+            ->assertJsonPath('motivation', 'M1')
+            ->assertJsonPath('reason_text', 'Motivasi M1 contoh.');
+
+        $this->assertStringStartsWith('Dengan hormat,', $response->json('plain_text'));
+    }
+
+    public function test_pratinjau_tanpa_kalimat_motivasi(): void
+    {
+        $this->importFixture();
+
+        $this->postJson('/cover-letter/preview', [...$this->valid, 'motivation' => 'tanpa'])
+            ->assertOk()
+            ->assertJsonPath('motivation', null)
+            ->assertJsonPath('reason_text', '');
+    }
+
+    public function test_pilihan_motivasi_tidak_dikenal_ditolak(): void
+    {
+        $this->importFixture();
+
+        $this->postJson('/cover-letter/preview', [...$this->valid, 'motivation' => 'M9'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.motivation.0', 'Kalimat motivasi harus salah satu dari M1-M7 atau "tanpa".');
+    }
+
+    public function test_pratinjau_dengan_snapshot_lama_tanpa_galat(): void
+    {
+        $data = app(ProfileImporter::class)->read($this->fixtureDir())->toArray();
+        unset($data['cover_letter']['motivations'], $data['cover_letter']['text_a'], $data['cover_letter']['text_b']);
+        ProfileSnapshot::create(['data' => $data, 'imported_at' => now()]);
+
+        $response = $this->postJson('/cover-letter/preview', $this->valid)
+            ->assertOk()
+            ->assertJsonPath('plain_text', null);
+
+        $this->assertContains(CoverLetterBuilder::REIMPORT_WARNING, $response->json('warnings'));
     }
 
     public function test_pratinjau_paragraf_manual_dan_peringatan_skck(): void

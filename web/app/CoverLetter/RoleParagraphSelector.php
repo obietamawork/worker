@@ -22,8 +22,13 @@ final class RoleParagraphSelector
         [RoleCode::R4, '/\bMT\b/'],
         [RoleCode::R3, '/\b(solutions? engineer|implementation|technical consultant)\b/i'],
         [RoleCode::R2, '/\b(AI|LLM|machine learning|generative AI|chatbot|NLP)\b/i'],
-        [RoleCode::R2, '/(\bR&D\b|\bresearch\b|\briset\b|\bpenelitian\b)/i'],
     ];
+
+    /**
+     * Lowongan R&D: hanya dicek pada judul posisi, juga dipakai MotivationSelector.
+     * Kata "riset" di teks iklan (misalnya "riset pasar") tidak menjadikan lowongan itu lowongan R&D.
+     */
+    public const RND_TITLE = '/(\bR&D\b|\bresearch\b|\briset\b|\bpenelitian\b)/i';
 
     /** Judul posisi developer: dipakai tanpa melihat teks iklan. Hanya untuk judul posisi, juga dipakai MotivationSelector. */
     public const DEVELOPER_TITLE = '/\b(developer|programmer|software engineer|back-?end|front-?end|full ?stack|web)\b/i';
@@ -33,6 +38,10 @@ final class RoleParagraphSelector
         $fromTitle = $this->match($position);
         if ($fromTitle !== null) {
             return $fromTitle;
+        }
+
+        if (preg_match(self::RND_TITLE, $position)) {
+            return RoleCode::R2;
         }
 
         if (preg_match(self::DEVELOPER_TITLE, $position)) {

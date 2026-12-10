@@ -51,4 +51,10 @@ class MotivationSelectorTest extends TestCase
         $this->assertSame(MotivationCode::M6, $this->s->select('Staff', 'Program Management Trainee 2027'));
         $this->assertSame(MotivationCode::M1, $this->s->select('Staff IT', null));
     }
+
+    public function test_kata_riset_di_teks_iklan_tidak_memilih_rnd(): void
+    {
+        $this->assertSame(MotivationCode::M5, $this->s->select('Staff Marketing', 'Melakukan riset pasar dan mendukung tim sales.'));
+        $this->assertSame(MotivationCode::M1, $this->s->select('Staff IT', 'Ikut riset teknologi baru untuk produk perusahaan.'));
+    }
 }

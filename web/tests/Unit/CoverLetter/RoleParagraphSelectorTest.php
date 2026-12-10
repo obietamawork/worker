@@ -45,6 +45,12 @@ class RoleParagraphSelectorTest extends TestCase
         $this->assertSame(RoleCode::R1, $this->s->select('Staff IT', null));
     }
 
+    public function test_kata_riset_di_teks_iklan_tidak_memilih_r2(): void
+    {
+        $this->assertSame(RoleCode::R1, $this->s->select('Staff IT', 'Ikut riset teknologi baru untuk produk perusahaan.'));
+        $this->assertSame(RoleCode::R4, $this->s->select('Staff Marketing', 'Melakukan riset pasar dan mendukung tim sales.'));
+    }
+
     public function test_kata_kunci_di_dalam_kata_lain_tidak_dihitung(): void
     {
         $this->assertSame(RoleCode::R1, $this->s->select('Staff Email Marketing Detail', null));

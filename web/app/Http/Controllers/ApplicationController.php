@@ -3,12 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Applications\ApplicationStatus;
+use App\CoverLetter\CoverLetterPdf;
+use App\Http\Requests\ApplicationStatusRequest;
 use App\Http\Requests\ApplicationStoreRequest;
+use App\Http\Requests\ApplicationUpdateRequest;
 use App\Models\Application;
+use App\Models\ApplicationEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -71,6 +76,81 @@ class ApplicationController extends Controller
         );
 
         return redirect("/lamaran/{$application->id}")->with('flash.success', 'Lamaran dicatat.');
+    }
+
+    public function show(Application $application): Response
+    {
+        $timezone = config('lamaran.timezone');
+
+        return Inertia::render('Applications/Show', [
+            'application' => [
+                'id' => $application->id,
+                'company' => $application->company,
+                'position' => $application->position,
+                'status' => $application->status->value,
+                'status_label' => $application->status->label(),
+                'source' => $application->source,
+                'job_url' => $application->job_url,
+                'applied_on' => $application->applied_on?->toDateString(),
+                'notes' => $application->notes,
+                'form_answers' => $application->form_answers,
+                'events' => $application->events->map(fn (ApplicationEvent $event) => [
+                    'id' => $event->id,
+                    'status' => $event->status->value,
+                    'status_label' => $event->status->label(),
+                    'happened_on' => $event->happened_on->toDateString(),
+                    'note' => $event->note,
+                ])->all(),
+                'letter' => $application->letter_text === null ? null : [
+                    'format' => $application->letter_format,
+                    'filename' => $application->letter_filename,
+                    'saved_on' => $application->letter_saved_at?->setTimezone($timezone)->toDateString(),
+                ],
+            ],
+            'statuses' => ApplicationStatus::options(),
+            'today' => $this->today()->toDateString(),
+        ]);
+    }
+
+    public function update(ApplicationUpdateRequest $request, Application $application): RedirectResponse
+    {
+        $application->fill([
+            ...$request->safe()->only(['company', 'position', 'source', 'job_url', 'applied_on', 'notes']),
+            'form_answers' => $request->formAnswers(),
+        ])->save();
+
+        return redirect("/lamaran/{$application->id}")->with('flash.success', 'Lamaran disimpan.');
+    }
+
+    public function changeStatus(ApplicationStatusRequest $request, Application $application): RedirectResponse
+    {
+        $application->changeStatus(
+            $request->enum('status', ApplicationStatus::class),
+            CarbonImmutable::parse($request->validated('happened_on')),
+            $request->validated('note'),
+        );
+
+        return redirect("/lamaran/{$application->id}")->with('flash.success', 'Status diperbarui.');
+    }
+
+    /** Surat yang dikirim, dibuat ulang menjadi PDF dari teks finalnya. */
+    public function letter(Application $application, CoverLetterPdf $pdf): HttpResponse
+    {
+        abort_if($application->letter_text === null, 404);
+
+        $filename = $application->letter_filename ?? 'Surat_Lamaran.pdf';
+
+        return response($pdf->render($application->letter_text)['bytes'], 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
+    }
+
+    public function destroy(Application $application): RedirectResponse
+    {
+        $application->delete();
+
+        return redirect('/lamaran')->with('flash.success', 'Lamaran dihapus.');
     }
 
     private function today(): CarbonImmutable

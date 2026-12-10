@@ -1,22 +1,13 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { inputClass, type StatusOption, type StatusValue } from '../../applications';
+import Field from '../../components/Field';
 import AppLayout from '../../layouts/AppLayout';
 
 type Props = {
     statuses: StatusOption[];
     today: string;
 };
-
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-    return (
-        <label className="block text-sm">
-            <span className="font-medium text-slate-700">{label}</span>
-            {children}
-            {error && <span className="mt-1 block text-xs text-red-700">{error}</span>}
-        </label>
-    );
-}
 
 export default function Create({ statuses, today }: Props) {
     const form = useForm({

@@ -37,3 +37,28 @@ export const statusBadgeClass: Record<StatusValue, string> = {
 
 export const inputClass =
     'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600';
+
+export type FormAnswer = { question: string; answer: string };
+
+export type ApplicationEventRow = {
+    id: number;
+    status: StatusValue;
+    status_label: string;
+    happened_on: string;
+    note: string | null;
+};
+
+export type ApplicationDetail = {
+    id: number;
+    company: string;
+    position: string;
+    status: StatusValue;
+    status_label: string;
+    source: string | null;
+    job_url: string | null;
+    applied_on: string | null;
+    notes: string | null;
+    form_answers: FormAnswer[];
+    events: ApplicationEventRow[];
+    letter: { format: 'id' | 'en' | null; filename: string | null; saved_on: string | null } | null;
+};

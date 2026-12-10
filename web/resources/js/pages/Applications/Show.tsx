@@ -64,6 +64,11 @@ export default function Show({ application, statuses, today }: Props) {
         );
     }
 
+    function removeEvent(eventId: number) {
+        if (!window.confirm('Hapus baris riwayat ini? Status kembali ke baris yang dicatat sebelumnya.')) return;
+        router.delete(`/lamaran/${application.id}/riwayat/${eventId}`, { preserveScroll: true });
+    }
+
     function destroy() {
         if (!window.confirm('Hapus lamaran ini beserta riwayatnya?')) return;
         router.delete(`/lamaran/${application.id}`);
@@ -233,6 +238,16 @@ export default function Show({ application, statuses, today }: Props) {
                                         {formatDate(event.happened_on)}
                                         {event.happened_on > today && ' (dijadwalkan)'}
                                     </span>
+                                    {application.events.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => removeEvent(event.id)}
+                                            className="ml-1 text-xs text-slate-400 hover:text-red-700"
+                                            aria-label={`Hapus baris riwayat ${event.status_label} ${formatDate(event.happened_on)}`}
+                                        >
+                                            Hapus
+                                        </button>
+                                    )}
                                     {event.note && <p className="mt-0.5 whitespace-pre-line text-slate-700">{event.note}</p>}
                                 </li>
                             ))}

@@ -31,6 +31,8 @@ final class LetterRecorder
             'letter_saved_at' => CarbonImmutable::now(),
         ];
 
+        // 3 percobaan: dua unduhan yang bertabrakan membuat SQLite "database is locked"; percobaan ulang
+        // akan menemukan lamaran yang baru dibuat unduhan lain lalu memperbaruinya.
         return DB::transaction(function () use ($company, $position, $source, $today, $letter) {
             $open = array_map(
                 fn (ApplicationStatus $status) => $status->value,
@@ -56,6 +58,6 @@ final class LetterRecorder
             $existing->save();
 
             return $existing;
-        });
+        }, 3);
     }
 }

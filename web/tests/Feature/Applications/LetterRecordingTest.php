@@ -6,6 +6,7 @@ use App\Applications\ApplicationStatus;
 use App\Models\Application;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -53,6 +54,16 @@ class LetterRecordingTest extends TestCase
 
         $this->assertSame(2, Application::count());
         $this->assertSame('Lama', $old->fresh()->letter_text);
+    }
+
+    public function test_gagal_mencatat_tidak_menggagalkan_unduhan(): void
+    {
+        // Database sedang tidak bisa ditulisi (mis. terkunci oleh unduhan lain): PDF tetap harus terunduh.
+        Schema::drop('application_events');
+        Schema::drop('applications');
+
+        $response = $this->download()->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 
     public function test_unduh_tanpa_data_perusahaan_tidak_mencatat(): void

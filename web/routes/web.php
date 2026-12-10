@@ -24,6 +24,7 @@ Route::get('/lamaran/{application}', [ApplicationController::class, 'show'])->wh
 Route::put('/lamaran/{application}', [ApplicationController::class, 'update'])->whereNumber('application')->name('applications.update');
 Route::post('/lamaran/{application}/status', [ApplicationController::class, 'changeStatus'])->whereNumber('application')->name('applications.status');
 Route::get('/lamaran/{application}/surat', [ApplicationController::class, 'letter'])->whereNumber('application')->name('applications.letter');
+Route::delete('/lamaran/{application}/riwayat/{event}', [ApplicationController::class, 'destroyEvent'])->whereNumber(['application', 'event'])->scopeBindings()->name('applications.events.destroy');
 Route::delete('/lamaran/{application}', [ApplicationController::class, 'destroy'])->whereNumber('application')->name('applications.destroy');
 
 Route::get('/cover-letter', [CoverLetterController::class, 'create'])->name('cover-letter.create');

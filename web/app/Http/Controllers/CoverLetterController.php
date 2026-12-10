@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Throwable;
 
 class CoverLetterController extends Controller
 {
@@ -73,16 +74,21 @@ class CoverLetterController extends Controller
         $position = $request->validated('position');
         $format = $request->enum('format', LetterFormat::class);
 
+        // Pencatatan lamaran tidak boleh menggagalkan unduhan: kalau gagal, PDF tetap dikirim dan kesalahannya dicatat di log.
         if ($company !== null && $position !== null && $format !== null) {
-            $recorder->record(
-                $company,
-                $position,
-                $format,
-                $filename,
-                $text,
-                $request->validated('source'),
-                CarbonImmutable::now(config('lamaran.timezone')),
-            );
+            try {
+                $recorder->record(
+                    $company,
+                    $position,
+                    $format,
+                    $filename,
+                    $text,
+                    $request->validated('source'),
+                    CarbonImmutable::now(config('lamaran.timezone')),
+                );
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         return response($bytes, 200, [

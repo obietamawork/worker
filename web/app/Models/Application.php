@@ -82,6 +82,25 @@ class Application extends Model
         return DB::transaction(fn () => $this->recordStatus($status, $on, $note));
     }
 
+    /**
+     * Menghapus baris riwayat yang salah catat. Status kembali ke baris yang terakhir dicatat.
+     * Baris terakhir yang tersisa tidak bisa dihapus: hapus lamarannya kalau memang salah.
+     */
+    public function removeEvent(ApplicationEvent $event): bool
+    {
+        return DB::transaction(function () use ($event) {
+            if ($this->events()->count() <= 1) {
+                return false;
+            }
+
+            $event->delete();
+            $this->status = $this->events()->reorder()->latest('id')->firstOrFail()->status;
+            $this->save();
+
+            return true;
+        });
+    }
+
     /** @return HasMany<ApplicationEvent, $this> */
     public function events(): HasMany
     {

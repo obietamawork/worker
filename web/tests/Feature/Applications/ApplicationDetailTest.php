@@ -73,6 +73,31 @@ class ApplicationDetailTest extends TestCase
         $this->get("/lamaran/{$tanpaSurat->id}/surat")->assertNotFound();
     }
 
+    public function test_hapus_baris_riwayat_yang_salah(): void
+    {
+        $app = $this->makeApplication();
+        $mistake = $app->changeStatus(ApplicationStatus::Interview, CarbonImmutable::parse('2026-12-20'));
+
+        $this->delete("/lamaran/{$app->id}/riwayat/{$mistake->id}")
+            ->assertRedirect("/lamaran/{$app->id}")->assertSessionHas('flash.success', 'Baris riwayat dihapus.');
+
+        $this->assertSame(ApplicationStatus::Applied, $app->fresh()->status);
+        $this->assertCount(2, $app->fresh()->events);
+    }
+
+    public function test_baris_riwayat_terakhir_tidak_bisa_dihapus(): void
+    {
+        $app = Application::open(['company' => 'PT B', 'position' => 'C'], ApplicationStatus::Applied, CarbonImmutable::parse('2026-12-01'));
+        $other = $this->makeApplication();
+
+        $this->delete("/lamaran/{$app->id}/riwayat/{$app->events[0]->id}")
+            ->assertRedirect("/lamaran/{$app->id}")->assertSessionHas('flash.error');
+        $this->assertCount(1, $app->fresh()->events);
+
+        // Baris riwayat milik lamaran lain tidak bisa dihapus lewat lamaran ini.
+        $this->delete("/lamaran/{$app->id}/riwayat/{$other->events[0]->id}")->assertNotFound();
+    }
+
     public function test_hapus_lamaran(): void
     {
         $app = $this->makeApplication();

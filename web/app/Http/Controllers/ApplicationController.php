@@ -146,6 +146,16 @@ class ApplicationController extends Controller
         ]);
     }
 
+    public function destroyEvent(Application $application, ApplicationEvent $event): RedirectResponse
+    {
+        if (! $application->removeEvent($event)) {
+            return redirect("/lamaran/{$application->id}")
+                ->with('flash.error', 'Baris riwayat terakhir tidak bisa dihapus. Hapus lamarannya kalau memang salah catat.');
+        }
+
+        return redirect("/lamaran/{$application->id}")->with('flash.success', 'Baris riwayat dihapus.');
+    }
+
     public function destroy(Application $application): RedirectResponse
     {
         $application->delete();

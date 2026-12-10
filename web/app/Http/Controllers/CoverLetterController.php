@@ -11,6 +11,7 @@ use App\CoverLetter\RoleCode;
 use App\Http\Requests\CoverLetterDownloadRequest;
 use App\Http\Requests\CoverLetterMeasureRequest;
 use App\Http\Requests\CoverLetterPreviewRequest;
+use App\Http\Requests\CoverLetterTextRequest;
 use App\Models\ProfileSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -71,6 +72,24 @@ class CoverLetterController extends Controller
     public function measure(CoverLetterMeasureRequest $request, CoverLetterPdf $pdf): JsonResponse
     {
         return response()->json($pdf->inspect($request->validated('text')));
+    }
+
+    /**
+     * Mencatat versi teks yang baru disalin. Penyalinan sudah terjadi di browser, jadi kegagalan di sini
+     * tidak membatalkan apa pun: galat dilaporkan ke log dan browser memberi tahu pemilik.
+     */
+    public function recordText(CoverLetterTextRequest $request, LetterRecorder $recorder): JsonResponse
+    {
+        $application = $recorder->recordText(
+            $request->validated('company'),
+            $request->validated('position'),
+            $request->enum('format', LetterFormat::class),
+            $request->validated('text'),
+            $request->validated('source'),
+            CarbonImmutable::now(config('lamaran.timezone')),
+        );
+
+        return response()->json(['application_id' => $application->id]);
     }
 
     public function pdf(CoverLetterDownloadRequest $request, CoverLetterPdf $pdf, LetterRecorder $recorder): Response

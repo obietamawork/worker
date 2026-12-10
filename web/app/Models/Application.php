@@ -27,6 +27,9 @@ use Illuminate\Support\Facades\DB;
  * @property ?string $letter_filename
  * @property ?string $letter_text
  * @property ?CarbonImmutable $letter_saved_at
+ * @property ?string $plain_letter_format
+ * @property ?string $plain_letter_text
+ * @property ?CarbonImmutable $plain_letter_saved_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, ApplicationEvent> $events
@@ -36,6 +39,7 @@ class Application extends Model
     protected $fillable = [
         'company', 'position', 'source', 'job_url', 'applied_on', 'notes', 'form_answers',
         'letter_format', 'letter_filename', 'letter_text', 'letter_saved_at',
+        'plain_letter_format', 'plain_letter_text', 'plain_letter_saved_at',
     ];
 
     protected $attributes = ['form_answers' => '[]'];
@@ -47,6 +51,7 @@ class Application extends Model
             'applied_on' => 'immutable_date',
             'form_answers' => 'array',
             'letter_saved_at' => 'immutable_datetime',
+            'plain_letter_saved_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

@@ -8,10 +8,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Mencatat surat yang diunduh sebagai lamaran berstatus "Disiapkan" (rancangan 5.1).
+ * Mencatat surat yang diunduh (PDF) atau versi teks yang disalin sebagai lamaran berstatus "Disiapkan"
+ * (rancangan 5.5 dan rancangan opsi B 5.5).
  *
- * Unduhan ulang untuk perusahaan + posisi yang sama memperbarui lamaran yang masih berjalan.
- * Lamaran yang sudah Ditolak/Diterima tidak ditimpa: unduhan baru membuat lamaran baru.
+ * Unduhan atau salinan ulang untuk perusahaan + posisi yang sama memperbarui lamaran yang masih berjalan.
+ * Lamaran yang sudah Ditolak/Diterima tidak ditimpa: unduhan atau salinan baru membuat lamaran baru.
+ * Surat PDF dan versi teks disimpan di kolom terpisah, jadi yang satu tidak pernah menimpa yang lain.
  */
 final class LetterRecorder
 {
@@ -24,13 +26,32 @@ final class LetterRecorder
         ?string $source,
         CarbonImmutable $today,
     ): Application {
-        $letter = [
+        return $this->save($company, $position, $source, $today, [
             'letter_format' => $format->value,
             'letter_filename' => $filename,
             'letter_text' => $text,
             'letter_saved_at' => CarbonImmutable::now(),
-        ];
+        ]);
+    }
 
+    public function recordText(
+        string $company,
+        string $position,
+        LetterFormat $format,
+        string $text,
+        ?string $source,
+        CarbonImmutable $today,
+    ): Application {
+        return $this->save($company, $position, $source, $today, [
+            'plain_letter_format' => $format->value,
+            'plain_letter_text' => $text,
+            'plain_letter_saved_at' => CarbonImmutable::now(),
+        ]);
+    }
+
+    /** @param array<string, mixed> $letter Kolom surat yang diisi. */
+    private function save(string $company, string $position, ?string $source, CarbonImmutable $today, array $letter): Application
+    {
         // 3 percobaan: dua unduhan yang bertabrakan membuat SQLite "database is locked"; percobaan ulang
         // akan menemukan lamaran yang baru dibuat unduhan lain lalu memperbaruinya.
         return DB::transaction(function () use ($company, $position, $source, $today, $letter) {

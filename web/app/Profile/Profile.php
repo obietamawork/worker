@@ -4,10 +4,12 @@ namespace App\Profile;
 
 use App\CoverLetter\LetterFormat;
 use App\CoverLetter\RoleCode;
+use App\Cv\CvLanguage;
 use Carbon\CarbonImmutable;
+use LogicException;
 
 /**
- * Isi dokumen profil yang sudah diimpor: template surat, paragraf peran, data pribadi, dan bank jawaban.
+ * Isi dokumen profil yang sudah diimpor: template surat, paragraf peran, data pribadi, bank jawaban, serta CV dan Resume.
  */
 final readonly class Profile
 {
@@ -15,27 +17,64 @@ final readonly class Profile
      * @param  array{format_a: string, format_b: string, no_source_sentence: string, paragraphs: array<string, array{id: string, en: string}>, mt_sentence: array{id: string, en: string}}  $coverLetter
      * @param  array{birth_place_date: string, birth_date: string, address: string, nik?: ?string, attachments: list<array{name: string, available: bool, expires_on: ?string}>}  $dataPribadi
      * @param  ?list<array>  $answerBank  Hasil BankJawabanParser; null untuk snapshot dari sebelum bank jawaban ada.
+     * @param  ?array{id: array, en: array, photo: array{mime: string, base64: string}}  $cv  Hasil CvParser untuk CV.md (id)
+     *                                                                                          dan Resume.md (en) beserta foto; null untuk snapshot dari sebelum CV ada.
      */
     private function __construct(
         private array $coverLetter,
         private array $dataPribadi,
         private ?array $answerBank,
+        private ?array $cv,
     ) {}
 
-    /** @param array{cover_letter: array, data_pribadi: array, bank_jawaban?: ?array} $data */
+    /** @param array{cover_letter: array, data_pribadi: array, bank_jawaban?: ?array, cv?: ?array} $data */
     public static function fromArray(array $data): self
     {
-        return new self($data['cover_letter'], $data['data_pribadi'], $data['bank_jawaban'] ?? null);
+        return new self($data['cover_letter'], $data['data_pribadi'], $data['bank_jawaban'] ?? null, $data['cv'] ?? null);
     }
 
-    /** @return array{cover_letter: array, data_pribadi: array, bank_jawaban: ?array} */
+    /** @return array{cover_letter: array, data_pribadi: array, bank_jawaban: ?array, cv: ?array} */
     public function toArray(): array
     {
         return [
             'cover_letter' => $this->coverLetter,
             'data_pribadi' => $this->dataPribadi,
             'bank_jawaban' => $this->answerBank,
+            'cv' => $this->cv,
         ];
+    }
+
+    /** CV dan Resume sudah ikut diimpor (snapshot lama tidak memuatnya). */
+    public function hasCv(): bool
+    {
+        return $this->cv !== null;
+    }
+
+    /**
+     * Hasil CvParser untuk bahasa itu: CV.md untuk ID, Resume.md untuk EN.
+     *
+     * @throws LogicException kalau snapshot belum memuat CV.
+     */
+    public function cv(CvLanguage $language): array
+    {
+        return $this->requireCv()[$language->value];
+    }
+
+    /** Foto untuk CV sebagai data URI, misalnya "data:image/jpeg;base64,...". */
+    public function cvPhotoDataUri(): string
+    {
+        $photo = $this->requireCv()['photo'];
+
+        return 'data:'.$photo['mime'].';base64,'.$photo['base64'];
+    }
+
+    private function requireCv(): array
+    {
+        if ($this->cv === null) {
+            throw new LogicException('Snapshot profil ini belum memuat CV dan Resume; jalankan Impor ulang.');
+        }
+
+        return $this->cv;
     }
 
     /**

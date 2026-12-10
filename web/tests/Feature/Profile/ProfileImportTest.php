@@ -4,11 +4,13 @@ namespace Tests\Feature\Profile;
 
 use App\CoverLetter\LetterFormat;
 use App\CoverLetter\RoleCode;
+use App\Cv\CvLanguage;
 use App\Models\ProfileSnapshot;
 use App\Profile\ProfileImporter;
 use App\Profile\ProfileImportException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use LogicException;
 use Tests\Concerns\ReadsProfileFixtures;
 use Tests\TestCase;
 
@@ -139,5 +141,82 @@ class ProfileImportTest extends TestCase
         } catch (ProfileImportException $e) {
             $this->assertStringContainsString('CoverLetter.md: template "Format A"', implode("\n", $e->problems()));
         }
+    }
+
+    public function test_cv_resume_dan_foto_ikut_diimpor(): void
+    {
+        config(['lamaran.profile_path' => $this->fixtureDir()]);
+        $this->artisan('profil:impor')->assertSuccessful();
+
+        $profile = ProfileSnapshot::current();
+        $this->assertTrue($profile->hasCv());
+        $this->assertSame('Budi Contoh', $profile->cv(CvLanguage::Indonesian)['name']);
+        $this->assertSame('Summary', $profile->cv(CvLanguage::English)['sections'][0]['title']);
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $profile->cvPhotoDataUri());
+    }
+
+    public function test_foto_hilang_menggagalkan_impor(): void
+    {
+        $dir = $this->copyFixtures();
+        File::delete($dir.'/foto_3x4.jpg');
+
+        $this->assertImportFails($dir, 'foto_3x4.jpg tidak ditemukan');
+    }
+
+    public function test_foto_bukan_gambar_menggagalkan_impor(): void
+    {
+        $dir = $this->copyFixtures();
+        File::put($dir.'/foto_3x4.jpg', 'ini bukan gambar');
+
+        $this->assertImportFails($dir, 'foto_3x4.jpg bukan gambar JPEG atau PNG');
+    }
+
+    public function test_foto_lebih_dari_2_mb_menggagalkan_impor(): void
+    {
+        $dir = $this->copyFixtures();
+        File::put($dir.'/foto_3x4.jpg', str_repeat('a', 2 * 1024 * 1024 + 1));
+
+        $this->assertImportFails($dir, 'foto_3x4.jpg lebih dari 2 MB');
+    }
+
+    public function test_resume_rusak_dilaporkan_dengan_nama_file(): void
+    {
+        $dir = $this->copyFixtures();
+        File::put($dir.'/Resume.md', '# kosong');
+
+        $this->assertImportFails($dir, 'Resume.md baris 1:');
+    }
+
+    public function test_snapshot_lama_tanpa_cv_tetap_terbaca(): void
+    {
+        $data = app(ProfileImporter::class)->read($this->fixtureDir())->toArray();
+        unset($data['cv']);
+        ProfileSnapshot::create(['data' => $data, 'imported_at' => now()]);
+
+        $profile = ProfileSnapshot::current();
+        $this->assertFalse($profile->hasCv());
+
+        $this->expectException(LogicException::class);
+        $profile->cv(CvLanguage::Indonesian);
+    }
+
+    private function copyFixtures(): string
+    {
+        $this->tempDir = sys_get_temp_dir().'/profil-'.uniqid();
+        File::copyDirectory($this->fixtureDir(), $this->tempDir);
+
+        return $this->tempDir;
+    }
+
+    private function assertImportFails(string $dir, string $expected): void
+    {
+        try {
+            app(ProfileImporter::class)->import($dir);
+            $this->fail('ProfileImportException tidak dilempar');
+        } catch (ProfileImportException $e) {
+            $this->assertStringContainsString($expected, implode("\n", $e->problems()));
+        }
+
+        $this->assertNull(ProfileSnapshot::current());
     }
 }

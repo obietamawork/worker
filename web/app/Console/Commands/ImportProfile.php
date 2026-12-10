@@ -10,7 +10,7 @@ class ImportProfile extends Command
 {
     protected $signature = 'profil:impor';
 
-    protected $description = 'Impor ulang CoverLetter.md dan DataPribadi.md dari folder dokumen profil';
+    protected $description = 'Impor ulang dokumen profil (cover letter, data pribadi, bank jawaban, CV, dan Resume)';
 
     public function handle(ProfileImporter $importer): int
     {

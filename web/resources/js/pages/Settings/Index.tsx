@@ -156,7 +156,8 @@ export default function SettingsIndex({ importedAt, profilePath, ai, keywords, w
 
     const addWatched = (e: FormEvent) => {
         e.preventDefault();
-        watchForm.post('/pengaturan/pantauan', { preserveScroll: true, onSuccess: () => watchForm.reset() });
+        // Dikosongkan, bukan reset(): nilai awal form bisa berisi link usulan dari halaman Lowongan.
+        watchForm.post('/pengaturan/pantauan', { preserveScroll: true, onSuccess: () => watchForm.setData({ url: '', company: '' }) });
     };
 
     return (

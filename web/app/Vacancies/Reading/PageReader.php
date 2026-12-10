@@ -24,12 +24,18 @@ final class PageReader
         $xpath = new DOMXPath($doc);
         $posting = $this->jobPosting($xpath);
 
-        $fallbackPosition = $this->meta($xpath, 'og:title') ?? $this->firstH1($xpath) ?? $this->clean($fallbackTitle);
+        $siteName = $this->meta($xpath, 'og:site_name');
+        $ogTitle = $this->meta($xpath, 'og:title');
+        // og:title yang hanya berisi nama situs (seperti career.djarum.com) bukan judul lowongan.
+        if ($ogTitle !== null && $siteName !== null && mb_strtolower($ogTitle) === mb_strtolower($siteName)) {
+            $ogTitle = null;
+        }
+        $fallbackPosition = $ogTitle ?? $this->firstH1($xpath) ?? $this->clean($fallbackTitle);
 
         if ($posting === null) {
             return new ReadPage(
                 position: $fallbackPosition,
-                company: $this->meta($xpath, 'og:site_name'),
+                company: $siteName,
                 location: null,
                 employmentType: null,
                 salary: null,

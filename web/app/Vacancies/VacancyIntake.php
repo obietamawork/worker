@@ -67,13 +67,19 @@ final class VacancyIntake
         $read = $this->reader->read((string) $fetched->html, $title);
         $facts = $this->facts->extract($read->adText);
 
-        $duplicate = $this->duplicateOf($read->company, $read->position);
+        $company = $read->company;
+        // Tanpa data terstruktur, perusahaan hanya ditebak dari nama situs; nama yang diisi pemilik di pantauan lebih tepat untuk surat.
+        if (! $read->structured && $page !== null && trim((string) $page->company) !== '') {
+            $company = trim((string) $page->company);
+        }
+
+        $duplicate = $this->duplicateOf($company, $read->position, $read->company);
         if ($duplicate !== null) {
             return $this->skip($url, 'duplikat dari #'.$duplicate->id);
         }
 
         return $this->store($base + [
-            'company' => $this->limit($read->company),
+            'company' => $this->limit($company),
             'position' => $this->limit($read->position),
             'location' => $this->limit($read->location),
             'employment_type' => $this->limit($read->employmentType),
@@ -110,11 +116,13 @@ final class VacancyIntake
         return $outcome;
     }
 
-    private function duplicateOf(?string $company, ?string $position): ?Vacancy
+    private function duplicateOf(?string $company, ?string $position, ?string $siteName): ?Vacancy
     {
         $company = $company !== null ? mb_strtolower(trim($company)) : '';
         $position = $position !== null ? mb_strtolower(trim($position)) : '';
-        if ($company === '' || $position === '') {
+        $siteName = $siteName !== null ? mb_strtolower(trim($siteName)) : '';
+        // Posisi yang sama dengan nama perusahaan atau nama situs hanyalah judul situs: tidak membedakan lowongan.
+        if ($company === '' || $position === '' || $position === $company || $position === $siteName) {
             return null;
         }
 

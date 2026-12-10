@@ -101,6 +101,19 @@ class PageReaderTest extends TestCase
         $this->assertFalse($read->structured);
     }
 
+    public function test_og_title_berisi_nama_situs_diganti_h1(): void
+    {
+        // Seperti career.djarum.com: og:title dan og:site_name sama-sama nama situs, judul lowongan ada di h1.
+        $html = '<html><head><title>Djarum Karier</title><meta property="og:title" content="Djarum Karier">'
+            .'<meta property="og:site_name" content="Djarum Karier"></head><body>'
+            .'<h1>Building Operations Specialist</h1><p>Kualifikasi</p></body></html>';
+
+        $read = (new PageReader)->read($html, 'Lihat detail');
+
+        $this->assertSame('Building Operations Specialist', $read->position);
+        $this->assertSame('Djarum Karier', $read->company);
+    }
+
     public function test_judul_cadangan(): void
     {
         $read = (new PageReader)->read('<html><body><p>Kami membuka lowongan.</p></body></html>', 'Lowongan Admin Gudang');

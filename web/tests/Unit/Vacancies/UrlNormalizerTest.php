@@ -28,6 +28,7 @@ class UrlNormalizerTest extends TestCase
         $this->assertTrue(UrlNormalizer::looksLikeListing('https://lowonganesia.com/loker-di/semarang'));
         $this->assertTrue(UrlNormalizer::looksLikeListing('https://karirnesia.id/kategori/it'));
         $this->assertTrue(UrlNormalizer::looksLikeListing('https://contoh.test/lowongan?q=sales'));
+        $this->assertTrue(UrlNormalizer::looksLikeListing('https://careers.ukirama.com/departments/sales'));
         $this->assertFalse(UrlNormalizer::looksLikeListing('https://career.djarum.com/jobs/139/show'));
     }
 }

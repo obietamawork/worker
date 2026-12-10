@@ -3,6 +3,7 @@
 namespace Tests\Feature\Vacancies;
 
 use App\Models\Vacancy;
+use App\Models\WatchedPage;
 use App\Settings\AiSettings;
 use App\Vacancies\IntakeOutcome;
 use App\Vacancies\Reading\PageReader;
@@ -130,5 +131,71 @@ class VacancyIntakeTest extends TestCase
         $this->assertSame(IntakeOutcome::Skipped, $outcome);
         $this->assertSame('duplikat dari #'.$existing->id, $this->skipReason('https://jobs.lain.test/lowongan/77'));
         $this->assertSame(1, Vacancy::count());
+    }
+
+    public function test_posisi_berisi_nama_perusahaan_bukan_duplikat(): void
+    {
+        // Judul yang hanya nama situs tidak membedakan lowongan, jadi tidak dipakai untuk mencari duplikat.
+        Vacancy::create([
+            'url' => 'https://karier.contoh.test/jobs/1/show', 'domain' => 'karier.contoh.test', 'source' => 'pantauan',
+            'company' => 'Contoh Karier', 'position' => 'Contoh Karier', 'read_status' => 'ok',
+        ]);
+        Http::fake([
+            'karier.contoh.test/robots.txt' => Http::response('', 404),
+            'karier.contoh.test/*' => $this->htmlResponse('<html><head><meta property="og:site_name" content="Contoh Karier"></head>'
+                .'<body><h1>Contoh Karier</h1><p>Programmer, IPK minimal 3,00</p></body></html>'),
+        ]);
+
+        $outcome = $this->intake()->take('https://karier.contoh.test/jobs/2/show', 'pantauan', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(IntakeOutcome::New, $outcome);
+        $this->assertSame(2, Vacancy::count());
+    }
+
+    public function test_nama_perusahaan_pantauan_menggantikan_nama_situs(): void
+    {
+        // Tanpa data terstruktur, perusahaan hanya ditebak dari og:site_name ("Contoh Karier"); nama dari pemilik lebih tepat untuk surat.
+        $page = WatchedPage::create(['url' => 'https://karier.contoh.test/jobs', 'company' => 'PT Contoh Maju', 'active' => true]);
+        Http::fake([
+            'karier.contoh.test/robots.txt' => Http::response('', 404),
+            'karier.contoh.test/*' => $this->htmlResponse('<html><head><meta property="og:site_name" content="Contoh Karier"></head>'
+                .'<body><h1>Programmer</h1><p>Kualifikasi</p></body></html>'),
+        ]);
+
+        $this->intake()->take('https://karier.contoh.test/jobs/2/show', 'pantauan', AiSettings::DEFAULT_BLOCKED, null, null, $page);
+
+        $this->assertSame('PT Contoh Maju', Vacancy::sole()->company);
+        $this->assertSame('Programmer', Vacancy::sole()->position);
+    }
+
+    public function test_judul_nama_situs_bukan_duplikat_walau_pantauan_bernama(): void
+    {
+        $page = WatchedPage::create(['url' => 'https://karier.contoh.test/jobs', 'company' => 'PT Contoh Maju', 'active' => true]);
+        Vacancy::create([
+            'url' => 'https://karier.contoh.test/jobs/1/show', 'domain' => 'karier.contoh.test', 'source' => 'pantauan',
+            'company' => 'PT Contoh Maju', 'position' => 'Contoh Karier', 'read_status' => 'ok',
+        ]);
+        Http::fake([
+            'karier.contoh.test/robots.txt' => Http::response('', 404),
+            'karier.contoh.test/*' => $this->htmlResponse('<html><head><meta property="og:site_name" content="Contoh Karier"></head>'
+                .'<body><h1>Contoh Karier</h1><p>Programmer</p></body></html>'),
+        ]);
+
+        $outcome = $this->intake()->take('https://karier.contoh.test/jobs/2/show', 'pantauan', AiSettings::DEFAULT_BLOCKED, null, null, $page);
+
+        $this->assertSame(IntakeOutcome::New, $outcome);
+    }
+
+    public function test_data_terstruktur_tetap_dipakai_walau_pantauan_bernama(): void
+    {
+        $page = WatchedPage::create(['url' => 'https://karier.contoh.test/jobs', 'company' => 'Contoh', 'active' => true]);
+        Http::fake([
+            'karier.contoh.test/robots.txt' => Http::response('', 404),
+            'karier.contoh.test/*' => $this->htmlResponse($this->jobPage(['hiringOrganization' => ['name' => 'PT Contoh Maju Bersama']])),
+        ]);
+
+        $this->intake()->take('https://karier.contoh.test/jobs/3/show', 'pantauan', AiSettings::DEFAULT_BLOCKED, null, null, $page);
+
+        $this->assertSame('PT Contoh Maju Bersama', Vacancy::sole()->company);
     }
 }

@@ -48,7 +48,7 @@ final class UrlNormalizer
     public static function looksLikeListing(string $url): bool
     {
         $path = strtolower((string) parse_url($url, PHP_URL_PATH));
-        if (preg_match('#/q-|/search|/loker-di/|/kategori/#', $path)) {
+        if (preg_match('#/q-|/search|/loker-di/|/kategori/|/departments?/#', $path)) {
             return true;
         }
 

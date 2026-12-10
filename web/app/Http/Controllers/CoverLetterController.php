@@ -12,9 +12,13 @@ use App\Http\Requests\CoverLetterDownloadRequest;
 use App\Http\Requests\CoverLetterMeasureRequest;
 use App\Http\Requests\CoverLetterPreviewRequest;
 use App\Http\Requests\CoverLetterTextRequest;
+use App\Models\Application;
 use App\Models\ProfileSnapshot;
+use App\Models\Vacancy;
+use App\Vacancies\QuickLetter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -22,7 +26,7 @@ use Throwable;
 
 class CoverLetterController extends Controller
 {
-    public function create(): InertiaResponse
+    public function create(Request $request): InertiaResponse
     {
         $profile = ProfileSnapshot::current();
 
@@ -38,7 +42,55 @@ class CoverLetterController extends Controller
                 MotivationCode::cases(),
             ),
             'defaults' => ['recipient' => config('lamaran.default_recipient')],
+            'prefill' => $this->prefill($request),
         ]);
+    }
+
+    /**
+     * Isian awal form dari ?lowongan={id} (aksi ✎ di baris lowongan) atau ?lamaran={id} (aksi ✎ di baris lamaran).
+     *
+     * @return ?array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string}
+     */
+    private function prefill(Request $request): ?array
+    {
+        $vacancyId = $request->query('lowongan');
+        if (is_string($vacancyId) && ctype_digit($vacancyId)) {
+            $vacancy = Vacancy::find((int) $vacancyId);
+
+            return $vacancy === null ? null : $this->fromVacancy($vacancy, $vacancy->company, $vacancy->position ?? $vacancy->title);
+        }
+
+        $applicationId = $request->query('lamaran');
+        if (is_string($applicationId) && ctype_digit($applicationId)) {
+            $application = Application::with('vacancy')->find((int) $applicationId);
+            if ($application === null) {
+                return null;
+            }
+
+            return $application->vacancy !== null
+                ? $this->fromVacancy($application->vacancy, $application->company, $application->position)
+                : [
+                    'company' => $application->company,
+                    'position' => $application->position,
+                    'source' => $application->source,
+                    'adText' => null,
+                    'format' => $application->letter_format ?? $application->plain_letter_format ?? LetterFormat::Indonesian->value,
+                ];
+        }
+
+        return null;
+    }
+
+    /** @return array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string} */
+    private function fromVacancy(Vacancy $vacancy, ?string $company, ?string $position): array
+    {
+        return [
+            'company' => $company,
+            'position' => $position,
+            'source' => $vacancy->domain,
+            'adText' => $vacancy->ad_text,
+            'format' => (QuickLetter::isEnglish($vacancy->ad_text) ? LetterFormat::English : LetterFormat::Indonesian)->value,
+        ];
     }
 
     public function preview(CoverLetterPreviewRequest $request, CoverLetterBuilder $builder, CoverLetterPdf $pdf): JsonResponse

@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\CoverLetter;
 
+use App\Applications\ApplicationStatus;
 use App\CoverLetter\CoverLetterBuilder;
+use App\Models\Application;
 use App\Models\ProfileSnapshot;
+use App\Models\Vacancy;
 use App\Profile\ProfileImporter;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\ReadsProfileFixtures;
@@ -216,5 +220,36 @@ class CoverLetterPageTest extends TestCase
         $this->post('/cover-letter/pdf', ['text' => 'Isi', 'filename' => '../x.pdf'])->assertSessionHasErrors('filename');
         $this->post('/cover-letter/pdf', ['text' => 'Isi', 'filename' => "a.pdf\"\r\nX: y"])->assertSessionHasErrors('filename');
         $this->post('/cover-letter/pdf', ['text' => '', 'filename' => 'a.pdf'])->assertSessionHasErrors('text');
+    }
+
+    public function test_isian_dari_lowongan(): void
+    {
+        $vacancy = Vacancy::create([
+            'url' => 'https://career.contoh.test/jobs/1', 'domain' => 'career.contoh.test', 'source' => 'pantauan',
+            'company' => 'PT Contoh Maju', 'position' => 'Backend Developer', 'ad_text' => 'Kualifikasi: pengalaman Laravel', 'read_status' => 'ok',
+        ]);
+
+        $this->get('/cover-letter?lowongan='.$vacancy->id)->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('prefill.company', 'PT Contoh Maju')
+            ->where('prefill.position', 'Backend Developer')
+            ->where('prefill.source', 'career.contoh.test')
+            ->where('prefill.adText', 'Kualifikasi: pengalaman Laravel')
+            ->where('prefill.format', 'id'));
+    }
+
+    public function test_isian_dari_lamaran(): void
+    {
+        $application = Application::open(['company' => 'PT Lamaran', 'position' => 'Data Analyst'], ApplicationStatus::Prepared, CarbonImmutable::parse('2026-12-01'));
+
+        $this->get('/cover-letter?lamaran='.$application->id)->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('prefill.company', 'PT Lamaran')
+            ->where('prefill.position', 'Data Analyst')
+            ->where('prefill.adText', null));
+    }
+
+    public function test_lowongan_tidak_ada(): void
+    {
+        $this->get('/cover-letter?lowongan=999')->assertOk()->assertInertia(fn (Assert $p) => $p->where('prefill', null));
+        $this->get('/cover-letter')->assertOk()->assertInertia(fn (Assert $p) => $p->where('prefill', null));
     }
 }

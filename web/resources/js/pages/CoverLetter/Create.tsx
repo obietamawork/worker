@@ -17,6 +17,8 @@ type Props = {
     paragraphs: Paragraph[];
     motivations: Paragraph[];
     defaults: { recipient: Record<Format, string> };
+    /** Isian awal dari baris lowongan (?lowongan=) atau baris lamaran (?lamaran=); null kalau form dibuka biasa. */
+    prefill: { company: string | null; position: string | null; source: string | null; adText: string | null; format: Format } | null;
 };
 
 type Preview = {
@@ -57,15 +59,15 @@ function Field({ label, error, children }: { label: string; error?: string; chil
     );
 }
 
-export default function CoverLetterCreate({ profileReady, attachments, paragraphs, motivations, defaults }: Props) {
-    const [company, setCompany] = useState('');
-    const [position, setPosition] = useState('');
-    const [format, setFormat] = useState<Format>('id');
+export default function CoverLetterCreate({ profileReady, attachments, paragraphs, motivations, defaults, prefill }: Props) {
+    const [company, setCompany] = useState(prefill?.company ?? '');
+    const [position, setPosition] = useState(prefill?.position ?? '');
+    const [format, setFormat] = useState<Format>(prefill?.format ?? 'id');
     const [address, setAddress] = useState('');
     const [recipient, setRecipient] = useState('');
-    const [source, setSource] = useState('');
+    const [source, setSource] = useState(prefill?.source ?? '');
     const [checked, setChecked] = useState<string[]>(attachments.filter((a) => a === 'CV'));
-    const [adText, setAdText] = useState('');
+    const [adText, setAdText] = useState(prefill?.adText ?? '');
     const [reason, setReason] = useState('');
     const [paragraph, setParagraph] = useState('');
     const [motivation, setMotivation] = useState('');

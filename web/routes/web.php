@@ -5,6 +5,7 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\CoverLetterController;
 use App\Http\Controllers\CvController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\VacancyActionController;
 use App\Http\Controllers\VacancyController;
 use App\Models\ProfileSnapshot;
 use Illuminate\Support\Facades\Route;
@@ -48,3 +49,5 @@ Route::get('/lowongan/{vacancy}', [VacancyController::class, 'show'])->whereNumb
 Route::put('/lowongan/{vacancy}', [VacancyController::class, 'update'])->whereNumber('vacancy')->name('vacancies.update');
 Route::post('/lowongan/{vacancy}/sembunyikan', [VacancyController::class, 'hide'])->whereNumber('vacancy')->name('vacancies.hide');
 Route::post('/lowongan/{vacancy}/tampilkan', [VacancyController::class, 'unhide'])->whereNumber('vacancy')->name('vacancies.unhide');
+Route::post('/lowongan/{vacancy}/surat', [VacancyActionController::class, 'letter'])->whereNumber('vacancy')->name('vacancies.letter');
+Route::post('/lowongan/{vacancy}/dilamar', [VacancyActionController::class, 'applied'])->whereNumber('vacancy')->name('vacancies.applied');

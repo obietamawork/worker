@@ -82,4 +82,30 @@ class ApplicationListTest extends TestCase
             ->where('applications.0.company', 'PT Teks')
             ->where('applications.0.has_letter', true));
     }
+
+    public function test_baris_punya_link_lowongan_dan_tanda_pdf(): void
+    {
+        $withPdf = Application::open(['company' => 'PT A', 'position' => 'B', 'job_url' => 'https://contoh.test/jobs/1', 'letter_text' => 'Isi surat', 'letter_format' => 'id', 'letter_filename' => 'a.pdf'], ApplicationStatus::Prepared, CarbonImmutable::parse('2026-12-01'));
+        $textOnly = Application::open(['company' => 'PT C', 'position' => 'D', 'plain_letter_text' => 'Versi teks', 'plain_letter_format' => 'id'], ApplicationStatus::Prepared, CarbonImmutable::parse('2026-12-01'));
+
+        $this->get('/lamaran')->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('today', fn ($today) => is_string($today) && strlen($today) === 10)
+            ->where('applications', fn ($rows) => collect($rows)->firstWhere('id', $withPdf->id)['job_url'] === 'https://contoh.test/jobs/1'
+                && collect($rows)->firstWhere('id', $withPdf->id)['has_pdf'] === true
+                && collect($rows)->firstWhere('id', $textOnly->id)['has_pdf'] === false
+                && collect($rows)->firstWhere('id', $textOnly->id)['job_url'] === null));
+    }
+
+    public function test_dilamar_dari_daftar_kembali_ke_daftar(): void
+    {
+        $application = Application::open(['company' => 'PT A', 'position' => 'B'], ApplicationStatus::Prepared, CarbonImmutable::parse('2026-12-01'));
+
+        $this->post("/lamaran/{$application->id}/status", ['status' => 'dilamar', 'happened_on' => '2026-12-02'])
+            ->assertRedirect("/lamaran/{$application->id}");
+
+        $this->from('/lamaran?status=dilamar')
+            ->post("/lamaran/{$application->id}/status", ['status' => 'tes', 'happened_on' => '2026-12-03'])
+            ->assertRedirect('/lamaran?status=dilamar');
+        $this->assertSame(ApplicationStatus::Test, $application->fresh()->status);
+    }
 }

@@ -49,6 +49,8 @@ class ApplicationController extends Controller
                 'applied_on' => $application->applied_on?->toDateString(),
                 'updated_on' => $application->updated_at->setTimezone(config('lamaran.timezone'))->toDateString(),
                 'has_letter' => $application->letter_text !== null || $application->plain_letter_text !== null,
+                'has_pdf' => $application->letter_text !== null,
+                'job_url' => $application->job_url,
             ]);
 
         return Inertia::render('Applications/Index', [
@@ -56,6 +58,7 @@ class ApplicationController extends Controller
             'counts' => $counts,
             'filters' => ['status' => $status?->value, 'q' => $q],
             'statuses' => ApplicationStatus::options(),
+            'today' => $this->today()->toDateString(),
         ]);
     }
 
@@ -135,7 +138,12 @@ class ApplicationController extends Controller
             $request->validated('note'),
         );
 
-        return redirect("/lamaran/{$application->id}")->with('flash.success', 'Status diperbarui.');
+        // Aksi cepat "✓ Dilamar" dari daftar Lamaran kembali ke daftar (beserta filternya); dari tempat lain ke detail.
+        $referer = (string) $request->headers->get('referer');
+        $refererHost = parse_url($referer, PHP_URL_HOST);
+        $fromList = ($refererHost === null || $refererHost === $request->getHost()) && parse_url($referer, PHP_URL_PATH) === '/lamaran';
+
+        return redirect($fromList ? $referer : "/lamaran/{$application->id}")->with('flash.success', 'Status diperbarui.');
     }
 
     /** Surat yang dikirim, dibuat ulang menjadi PDF dari teks finalnya. */

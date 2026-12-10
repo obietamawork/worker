@@ -8,7 +8,10 @@ type Props = {
     counts: Record<string, number>;
     filters: { status: StatusValue | null; q: string | null };
     statuses: StatusOption[];
+    today: string;
 };
+
+const iconClass = 'rounded px-1.5 py-0.5 text-slate-700 hover:bg-slate-100';
 
 function visit(status: StatusValue | null, q: string) {
     const query: Record<string, string> = {};
@@ -18,7 +21,7 @@ function visit(status: StatusValue | null, q: string) {
     router.get('/lamaran', query, { preserveState: true, preserveScroll: true, replace: true });
 }
 
-export default function Index({ applications, counts, filters, statuses }: Props) {
+export default function Index({ applications, counts, filters, statuses, today }: Props) {
     const [q, setQ] = useState(filters.q ?? '');
 
     // Cari setelah berhenti mengetik 300 ms.
@@ -92,7 +95,7 @@ export default function Index({ applications, counts, filters, statuses }: Props
                                 <th className="px-4 py-2 font-medium">Tanggal dilamar</th>
                                 <th className="px-4 py-2 font-medium">Diperbarui</th>
                                 <th className="px-4 py-2 font-medium">
-                                    <span className="sr-only">Surat</span>
+                                    <span className="sr-only">Aksi</span>
                                 </th>
                             </tr>
                         </thead>
@@ -114,12 +117,40 @@ export default function Index({ applications, counts, filters, statuses }: Props
                                     </td>
                                     <td className="px-4 py-2 text-slate-700">{a.applied_on ? formatDate(a.applied_on) : '–'}</td>
                                     <td className="px-4 py-2 text-slate-700">{formatDate(a.updated_on)}</td>
-                                    <td className="px-4 py-2">
-                                        {a.has_letter && (
-                                            <span title="Ada surat tersimpan" aria-label="Ada surat tersimpan">
-                                                📄
-                                            </span>
-                                        )}
+                                    <td className="whitespace-nowrap px-4 py-2" onClick={(e) => e.stopPropagation()}>
+                                        <div className="flex items-center gap-1">
+                                            {a.job_url && (
+                                                <a href={a.job_url} target="_blank" rel="noopener noreferrer" title="Buka link lowongan" className={iconClass}>
+                                                    ↗
+                                                </a>
+                                            )}
+                                            {a.has_pdf ? (
+                                                <a href={`/lamaran/${a.id}/surat`} title="Unduh surat PDF" aria-label="Unduh surat PDF" className={iconClass}>
+                                                    📄
+                                                </a>
+                                            ) : (
+                                                a.has_letter && (
+                                                    <span title="Ada versi teks tersimpan" aria-label="Ada versi teks tersimpan" className="px-1.5">
+                                                        📝
+                                                    </span>
+                                                )
+                                            )}
+                                            {a.status === 'disiapkan' && (
+                                                <button
+                                                    type="button"
+                                                    title="Tandai Dilamar hari ini"
+                                                    onClick={() =>
+                                                        router.post(`/lamaran/${a.id}/status`, { status: 'dilamar', happened_on: today }, { preserveScroll: true })
+                                                    }
+                                                    className={`${iconClass} text-sky-800`}
+                                                >
+                                                    ✓ Dilamar
+                                                </button>
+                                            )}
+                                            <Link href={`/cover-letter?lamaran=${a.id}`} title="Buka form surat dengan isian dari lamaran ini" className={iconClass}>
+                                                ✎
+                                            </Link>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}

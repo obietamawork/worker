@@ -39,7 +39,19 @@ final class CoverLetterPdf
      */
     public function inspect(string $text): array
     {
-        $pages = $this->render($text)['pages'];
+        $checked = $this->check($text);
+
+        return ['pages' => $checked['pages'], 'warnings' => $checked['warnings']];
+    }
+
+    /**
+     * Membuat PDF sekali sekaligus peringatannya (dipakai unduhan sekali klik dari halaman Lowongan).
+     *
+     * @return array{bytes: string, pages: int, warnings: list<string>}
+     */
+    public function check(string $text): array
+    {
+        ['bytes' => $bytes, 'pages' => $pages] = $this->render($text);
         $warnings = [];
 
         if ($pages > 1) {
@@ -51,6 +63,6 @@ final class CoverLetterPdf
             $warnings[] = 'Karakter berikut tidak bisa tampil di PDF dan akan menjadi "?": '.implode(' ', $unsupported);
         }
 
-        return ['pages' => $pages, 'warnings' => $warnings];
+        return ['bytes' => $bytes, 'pages' => $pages, 'warnings' => $warnings];
     }
 }

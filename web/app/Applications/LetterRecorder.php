@@ -4,6 +4,7 @@ namespace App\Applications;
 
 use App\CoverLetter\LetterFormat;
 use App\Models\Application;
+use App\Models\Vacancy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -25,13 +26,23 @@ final class LetterRecorder
         string $text,
         ?string $source,
         CarbonImmutable $today,
+        ?Vacancy $vacancy = null,
     ): Application {
-        return $this->save($company, $position, $source, $today, [
+        $application = $this->save($company, $position, $source, $today, [
             'letter_format' => $format->value,
             'letter_filename' => $filename,
             'letter_text' => $text,
             'letter_saved_at' => CarbonImmutable::now(),
         ]);
+
+        // Surat dari halaman Lowongan: tautkan lamaran ke lowongannya.
+        if ($vacancy !== null) {
+            $application->vacancy_id = $vacancy->id;
+            $application->job_url ??= $vacancy->url;
+            $application->save();
+        }
+
+        return $application;
     }
 
     public function recordText(

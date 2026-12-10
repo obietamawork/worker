@@ -1,6 +1,7 @@
 import { Head, Link, router, usePoll } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { badgeBase, statusBadgeClass } from '../../applications';
+import { csrfToken, downloadPdf } from '../../csrf';
 import AppLayout from '../../layouts/AppLayout';
 import {
     checkChip,
@@ -64,8 +65,52 @@ function hide(v: VacancyRow) {
     router.post(`/lowongan/${v.id}/sembunyikan`, { reason: reason.trim() }, { preserveScroll: true });
 }
 
+const actionClass = 'rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
+
+/**
+ * 📄 Surat sekali klik: PDF langsung diunduh kalau tidak ada peringatan sama sekali;
+ * kalau ada, alasannya ditampilkan lalu form Buat Cover Letter dibuka dengan isian dari lowongan.
+ */
+async function quickLetter(v: VacancyRow): Promise<void> {
+    const response = await fetch(`/lowongan/${v.id}/surat`, {
+        method: 'POST',
+        headers: { Accept: 'application/pdf, application/json', 'X-CSRF-TOKEN': csrfToken() },
+    });
+
+    if (!response.ok) {
+        window.alert(`Surat gagal dibuat (HTTP ${response.status}). Coba buka form surat.`);
+
+        return;
+    }
+
+    if ((response.headers.get('Content-Type') ?? '').includes('application/pdf')) {
+        await downloadPdf(response, 'Surat_Lamaran.pdf');
+        router.reload({ only: ['vacancies', 'counts'] });
+
+        return;
+    }
+
+    const data = (await response.json()) as { open: string; reason: string | null };
+    if (data.reason) window.alert(data.reason);
+    router.visit(data.open);
+}
+
 function VacancyCard({ v, tab }: { v: VacancyRow; tab: VacancyTab }) {
     const heading = vacancyHeading(v);
+    const [busy, setBusy] = useState(false);
+    const named = Boolean(v.company && v.position);
+    const canMarkApplied = v.application === null || v.application.status === 'disiapkan';
+
+    const letter = async () => {
+        setBusy(true);
+        try {
+            await quickLetter(v);
+        } catch {
+            window.alert('Surat gagal dibuat. Periksa koneksi ke aplikasi lalu coba lagi.');
+        } finally {
+            setBusy(false);
+        }
+    };
 
     return (
         <li className="rounded-lg border border-slate-200 bg-white p-4">
@@ -109,15 +154,27 @@ function VacancyCard({ v, tab }: { v: VacancyRow; tab: VacancyTab }) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <a
-                        href={v.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50"
-                    >
+                    <button type="button" onClick={letter} disabled={busy} title="Unduh surat lamaran (atau buka form kalau ada peringatan)" className={actionClass}>
+                        {busy ? '…' : '📄 Surat'}
+                    </button>
+                    {canMarkApplied && (
+                        <button
+                            type="button"
+                            disabled={!named}
+                            title={named ? 'Catat lowongan ini sebagai Dilamar' : 'Perbaiki nama perusahaan dan posisi dulu di halaman Detail'}
+                            onClick={() => router.post(`/lowongan/${v.id}/dilamar`, {}, { preserveScroll: true })}
+                            className={actionClass}
+                        >
+                            ✓ Dilamar
+                        </button>
+                    )}
+                    <Link href={`/cover-letter?lowongan=${v.id}`} title="Buka form surat dengan isian dari lowongan ini" className={actionClass}>
+                        ✎ Form
+                    </Link>
+                    <a href={v.url} target="_blank" rel="noopener noreferrer" className={actionClass}>
                         ↗ Link
                     </a>
-                    <Link href={`/lowongan/${v.id}`} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+                    <Link href={`/lowongan/${v.id}`} className={actionClass}>
                         Detail
                     </Link>
                     {tab === 'sembunyi' ? (

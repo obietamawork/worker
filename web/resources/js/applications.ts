@@ -13,6 +13,8 @@ export type ApplicationRow = {
     applied_on: string | null;
     updated_on: string;
     has_letter: boolean;
+    has_pdf: boolean;
+    job_url: string | null;
 };
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });

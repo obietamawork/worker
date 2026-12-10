@@ -5,6 +5,7 @@ namespace Tests\Feature\Vacancies;
 use App\Settings\AiSettings;
 use App\Vacancies\Fetch\FetchResult;
 use App\Vacancies\Fetch\PageFetcher;
+use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -20,11 +21,12 @@ class PageFetcherTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    private function fetcher(): PageFetcher
+    /** @param  ?Closure(string): list<string>  $resolve */
+    private function fetcher(?Closure $resolve = null): PageFetcher
     {
         return new PageFetcher(function (int $microseconds) {
             $this->sleeps[] = $microseconds;
-        });
+        }, $resolve ?? fn (string $host) => ['93.184.216.34']);
     }
 
     private function html(string $body = '<html><body><h1>Lowongan</h1></body></html>', string $type = 'text/html; charset=utf-8')
@@ -196,5 +198,66 @@ class PageFetcherTest extends TestCase
         $result = $this->fetcher()->fetch('https://career.contoh.test/jobs/1', []);
 
         $this->assertStringContainsString('Café', $result->html);
+    }
+
+    public function test_alamat_ip_jaringan_lokal_tidak_diambil(): void
+    {
+        Http::fake();
+
+        $result = $this->fetcher()->fetch('http://192.168.1.1/admin', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(FetchResult::LOCAL, $result->status);
+        $this->assertSame('Alamat ini menuju jaringan lokal atau privat, jadi tidak dibuka.', $result->message);
+        Http::assertNothingSent();
+    }
+
+    public function test_localhost_tidak_diambil(): void
+    {
+        Http::fake();
+
+        $result = $this->fetcher()->fetch('http://localhost:47821/lamaran', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(FetchResult::LOCAL, $result->status);
+        Http::assertNothingSent();
+    }
+
+    public function test_nama_host_yang_mengarah_ke_ip_privat_tidak_diambil(): void
+    {
+        Http::fake();
+
+        $result = $this->fetcher(fn (string $host) => $host === 'intranet.contoh.test' ? ['10.0.0.5'] : ['93.184.216.34'])
+            ->fetch('https://intranet.contoh.test/jobs', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(FetchResult::LOCAL, $result->status);
+        Http::assertNothingSent();
+    }
+
+    public function test_pengalihan_ke_jaringan_lokal_dihentikan(): void
+    {
+        Http::fake([
+            'career.contoh.test/robots.txt' => Http::response('', 404),
+            'career.contoh.test/*' => Http::response('', 302, ['Location' => 'http://127.0.0.1/rahasia']),
+            '127.0.0.1/*' => $this->html('<html><body>rahasia</body></html>'),
+        ]);
+
+        $result = $this->fetcher()->fetch('https://career.contoh.test/jobs/1', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(FetchResult::LOCAL, $result->status);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '127.0.0.1'));
+    }
+
+    public function test_pengalihan_ke_domain_terblokir_dihentikan(): void
+    {
+        Http::fake([
+            'career.contoh.test/robots.txt' => Http::response('', 404),
+            'career.contoh.test/*' => Http::response('', 302, ['Location' => 'https://www.linkedin.com/jobs/view/1']),
+            '*' => $this->html(),
+        ]);
+
+        $result = $this->fetcher()->fetch('https://career.contoh.test/jobs/1', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(FetchResult::BLOCKED, $result->status);
+        $this->assertSame('Halaman ini mengalihkan ke domain di daftar blokir.', $result->message);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'linkedin.com'));
     }
 }

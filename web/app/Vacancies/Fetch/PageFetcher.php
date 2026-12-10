@@ -7,10 +7,12 @@ use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Psr\Http\Message\UriInterface;
 
 /**
  * Satu-satunya pintu untuk membuka halaman lowongan (rancangan Plan 4 5.2):
- * daftar blokir, robots.txt, user-agent jujur, batas waktu dan ukuran, serta jeda 1 detik per domain.
+ * daftar blokir, alamat jaringan lokal/privat (juga di setiap pengalihan), robots.txt, user-agent jujur,
+ * batas waktu dan ukuran, serta jeda 1 detik per domain.
  */
 final class PageFetcher
 {
@@ -22,16 +24,25 @@ final class PageFetcher
 
     private Closure $sleep;
 
+    private Closure $resolve;
+
+    /** @var array<string, bool> host → apakah menuju jaringan lokal/privat */
+    private array $local = [];
+
     /** @var array<string, ?RobotsTxt> robots.txt per host; null berarti tidak ada aturan (semua boleh). */
     private array $robots = [];
 
     /** @var array<string, float> waktu permintaan halaman terakhir per host */
     private array $lastPageRequest = [];
 
-    /** @param  ?Closure(int): void  $sleep  menerima mikrodetik; test menggantinya supaya tidak benar-benar menunggu */
-    public function __construct(?Closure $sleep = null)
+    /**
+     * @param  ?Closure(int): void  $sleep  menerima mikrodetik; test menggantinya supaya tidak benar-benar menunggu
+     * @param  ?Closure(string): list<string>  $resolve  nama host → IP; test menggantinya supaya tidak memakai DNS
+     */
+    public function __construct(?Closure $sleep = null, ?Closure $resolve = null)
     {
         $this->sleep = $sleep ?? fn (int $microseconds) => usleep($microseconds);
+        $this->resolve = $resolve ?? PrivateNetwork::resolve(...);
     }
 
     /** @param list<string> $blockedDomains */
@@ -43,6 +54,10 @@ final class PageFetcher
 
         $parts = parse_url($url);
         $host = strtolower($parts['host'] ?? '');
+
+        if ($this->isLocal($host)) {
+            return $this->local();
+        }
         $origin = ($parts['scheme'] ?? 'https').'://'.$host.(isset($parts['port']) ? ':'.$parts['port'] : '');
         $path = ($parts['path'] ?? '/').(isset($parts['query']) ? '?'.$parts['query'] : '');
 
@@ -54,7 +69,11 @@ final class PageFetcher
         $this->waitForHost($host);
 
         try {
-            $response = $this->request($url);
+            $response = $this->request($url, $blockedDomains);
+        } catch (LocalAddressException $e) {
+            return $e->status === FetchResult::BLOCKED
+                ? new FetchResult(FetchResult::BLOCKED, null, null, 'Halaman ini mengalihkan ke domain di daftar blokir.')
+                : $this->local();
         } catch (ConnectionException|TransferException) {
             return $this->failed();
         } finally {
@@ -85,22 +104,42 @@ final class PageFetcher
         }
 
         try {
-            $response = $this->request($origin.'/robots.txt');
+            $response = $this->request($origin.'/robots.txt', []);
             $robots = $response->successful() ? RobotsTxt::fromText($response->body()) : null;
-        } catch (ConnectionException|TransferException) {
-            // robots.txt yang tidak bisa diambil tidak melarang apa pun.
+        } catch (ConnectionException|TransferException|LocalAddressException) {
+            // robots.txt yang tidak bisa diambil tidak melarang apa pun; halamannya sendiri tetap diperiksa saat diambil.
             $robots = null;
         }
 
         return $this->robots[$host] = $robots;
     }
 
-    private function request(string $url): Response
+    /** @param list<string> $blockedDomains */
+    private function request(string $url, array $blockedDomains): Response
     {
+        $checkRedirect = function ($request, $response, UriInterface $next) use ($blockedDomains): void {
+            if ($this->isLocal(strtolower($next->getHost()))) {
+                throw new LocalAddressException(FetchResult::LOCAL);
+            }
+            if (DomainBlocklist::blocks((string) $next, $blockedDomains)) {
+                throw new LocalAddressException(FetchResult::BLOCKED);
+            }
+        };
+
         return Http::withUserAgent(self::USER_AGENT)
             ->timeout(15)
-            ->withOptions(['allow_redirects' => ['max' => 5]])
+            ->withOptions(['allow_redirects' => ['max' => 5, 'protocols' => ['http', 'https'], 'on_redirect' => $checkRedirect]])
             ->get($url);
+    }
+
+    private function isLocal(string $host): bool
+    {
+        return $this->local[$host] ??= PrivateNetwork::isLocal($host, $this->resolve);
+    }
+
+    private function local(): FetchResult
+    {
+        return new FetchResult(FetchResult::LOCAL, null, null, 'Alamat ini menuju jaringan lokal atau privat, jadi tidak dibuka.');
     }
 
     private function waitForHost(string $host): void

@@ -21,6 +21,8 @@ final readonly class FetchResult
 
     public const FAILED = 'gagal';
 
+    public const LOCAL = 'lokal';
+
     public function __construct(
         public string $status,
         public ?string $html,

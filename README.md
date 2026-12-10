@@ -1,14 +1,12 @@
 # Asisten Lamaran
 
-Aplikasi pribadi untuk membantu melamar kerja: membuat cover letter PDF dari dokumen profil, dan nanti juga bank jawaban, pelacak lamaran, serta pencarian dan penilaian lowongan. Aplikasi ini hanya berjalan di laptop sendiri, tanpa login.
-
-Rancangan: [docs/superpowers/specs/2026-12-10-asisten-lamaran-design.md](docs/superpowers/specs/2026-12-10-asisten-lamaran-design.md)
+Aplikasi pribadi untuk membantu melamar kerja: membuat cover letter PDF dari dokumen profil dan menyediakan bank jawaban siap salin untuk mengisi form di situs karier. Pelacak lamaran serta pencarian dan penilaian lowongan menyusul. Aplikasi ini hanya berjalan di laptop sendiri, tanpa login.
 
 **Stack:** PHP 8.4, Laravel 13, SQLite, Inertia + React + TypeScript, Tailwind CSS 4, Docker Compose.
 
 ## Data pribadi
 
-Dokumen profil ada di `docs/profil/` (CV, cover letter, data pribadi). Folder ini **tidak pernah masuk git** (lihat `.gitignore`) dan dipasang ke container dalam mode hanya-baca di `/profil`.
+Dokumen profil ada di `docs/profil/` (CV, cover letter, data pribadi). Seluruh folder `docs/` **tidak pernah masuk git** (lihat `.gitignore`). Folder `docs/profil/` dipasang ke container dalam mode hanya-baca di `/profil`.
 
 ## Dokumen profil
 
@@ -16,7 +14,12 @@ Aplikasi membaca tiga file wajib di `docs/profil/`:
 
 - `CoverLetter.md`: template surat Format A (Indonesia) dan Format B (Inggris), serta paragraf peran R1-R4.
 - `DataPribadi.md`: tempat/tanggal lahir, alamat, NIK (opsional), dan daftar dokumen lampiran.
-- `BankJawaban.md`: isian bank jawaban. Formatnya dijelaskan di [rencana 2](docs/superpowers/plans/2026-12-10-bank-jawaban.md#format-bankjawabanmd).
+- `BankJawaban.md`: isian bank jawaban, dengan format:
+  - `## Kategori` dan `### Entri` (opsional) untuk mengelompokkan isian;
+  - tabel `| Isian | ID | EN |` untuk isian pendek, satu isian per baris;
+  - `#### Label (ID)` dan `#### Label (EN)` untuk teks panjang, boleh diberi batas karakter, misalnya `[maks 300]`;
+  - `[ISI SENDIRI: petunjuk]` sebagai seluruh isi untuk isian yang belum diisi;
+  - baris `> ...` adalah catatan dan diabaikan.
 
 Setelah mengubah salah satunya, buka **Pengaturan → Impor ulang dokumen**, atau jalankan `docker compose exec app php artisan profil:impor`. Kalau ada yang salah, impor dibatalkan dan semua masalahnya disebutkan beserta nomor barisnya; data lama tetap dipakai. Contoh dokumen fiktif ada di `web/tests/Fixtures/profil/`.
 

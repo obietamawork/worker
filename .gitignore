@@ -1,7 +1,8 @@
-# Data pribadi: tidak pernah masuk git
-docs/profil/
-docs/readme-prompts*.md
+# Dokumen lokal: tidak pernah masuk git
+# (dokumen profil berisi data pribadi, serta rancangan dan rencana kerja)
+docs/
 
 # Rahasia dan file lokal
 .env
 .playwright-mcp/
+.superpowers/

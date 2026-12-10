@@ -3,6 +3,7 @@
 namespace App\Profile;
 
 use App\CoverLetter\LetterFormat;
+use App\CoverLetter\MotivationCode;
 use App\CoverLetter\RoleCode;
 use App\Cv\CvLanguage;
 use Carbon\CarbonImmutable;
@@ -14,7 +15,8 @@ use LogicException;
 final readonly class Profile
 {
     /**
-     * @param  array{format_a: string, format_b: string, no_source_sentence: string, paragraphs: array<string, array{id: string, en: string}>, mt_sentence: array{id: string, en: string}}  $coverLetter
+     * @param  array{format_a: string, format_b: string, no_source_sentence: string, paragraphs: array<string, array{id: string, en: string}>, mt_sentence: array{id: string, en: string}, text_a?: string, text_b?: string, motivations?: array<string, array{id: string, en: string}>}  $coverLetter
+     *                                                                                                     text_a, text_b, dan motivations tidak ada di snapshot dari sebelum kalimat motivasi ada.
      * @param  array{birth_place_date: string, birth_date: string, address: string, nik?: ?string, attachments: list<array{name: string, available: bool, expires_on: ?string}>}  $dataPribadi
      * @param  ?list<array>  $answerBank  Hasil BankJawabanParser; null untuk snapshot dari sebelum bank jawaban ada.
      * @param  ?array{id: array, en: array, photo: array{mime: string, base64: string}}  $cv  Hasil CvParser untuk CV.md (id)
@@ -102,6 +104,39 @@ final readonly class Profile
     public function mtSentence(LetterFormat $format): string
     {
         return $this->coverLetter['mt_sentence'][$format->value];
+    }
+
+    /** Kalimat motivasi M1-M7 dan template versi teks sudah ikut diimpor (snapshot lama tidak memuatnya). */
+    public function hasLetterAddons(): bool
+    {
+        return isset($this->coverLetter['motivations'], $this->coverLetter['text_a'], $this->coverLetter['text_b']);
+    }
+
+    /** @throws LogicException kalau snapshot belum memuat kalimat motivasi. */
+    public function motivation(MotivationCode $code, LetterFormat $format): string
+    {
+        return $this->requireLetterAddons()['motivations'][$code->value][$format->value];
+    }
+
+    /**
+     * Template versi teks untuk kolom isian di situs karier: A untuk Indonesia, B untuk Inggris.
+     *
+     * @throws LogicException kalau snapshot belum memuat template versi teks.
+     */
+    public function textTemplate(LetterFormat $format): string
+    {
+        $coverLetter = $this->requireLetterAddons();
+
+        return $format === LetterFormat::Indonesian ? $coverLetter['text_a'] : $coverLetter['text_b'];
+    }
+
+    private function requireLetterAddons(): array
+    {
+        if (! $this->hasLetterAddons()) {
+            throw new LogicException('Snapshot profil ini belum memuat kalimat motivasi dan versi teks; jalankan Impor ulang.');
+        }
+
+        return $this->coverLetter;
     }
 
     public function noSourceSentence(): string

@@ -14,7 +14,7 @@ Dokumen profil ada di `docs/profil/` (CV, cover letter, data pribadi). Seluruh f
 
 Aplikasi membaca file berikut di `docs/profil/`, dan semuanya wajib ada:
 
-- `CoverLetter.md`: template surat Format A (Indonesia) dan Format B (Inggris), serta paragraf peran R1-R4.
+- `CoverLetter.md`: template surat Format A (Indonesia) dan Format B (Inggris), template versi teks A dan B untuk kolom isian di situs karier, paragraf peran R1-R4, dan kalimat motivasi M1-M7 (`### M1.` sampai `### M7.`, masing-masing dengan blok `**ID:**` dan `**EN:**`, tanpa isian `{...}`).
 - `DataPribadi.md`: tempat/tanggal lahir, alamat, NIK (opsional), dan daftar dokumen lampiran.
 - `BankJawaban.md`: isian bank jawaban, dengan format:
   - `## Kategori` dan `### Entri` (opsional) untuk mengelompokkan isian;

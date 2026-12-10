@@ -3,6 +3,7 @@
 namespace Tests\Feature\Profile;
 
 use App\CoverLetter\LetterFormat;
+use App\CoverLetter\MotivationCode;
 use App\CoverLetter\RoleCode;
 use App\Cv\CvLanguage;
 use App\Models\ProfileSnapshot;
@@ -57,6 +58,9 @@ class ProfileImportTest extends TestCase
         $this->assertSame(['CV', 'Pas foto', 'SKCK'], $profile->availableAttachments());
         $this->assertSame('2026-01-01', $profile->expiryOf('SKCK')?->toDateString());
         $this->assertNull($profile->expiryOf('CV'));
+        $this->assertTrue($profile->hasLetterAddons());
+        $this->assertSame('Example M4 motivation.', $profile->motivation(MotivationCode::M4, LetterFormat::English));
+        $this->assertStringStartsWith('Dengan hormat,', $profile->textTemplate(LetterFormat::Indonesian));
     }
 
     public function test_file_hilang_gagal_dan_snapshot_lama_tetap(): void
@@ -198,6 +202,17 @@ class ProfileImportTest extends TestCase
 
         $this->expectException(LogicException::class);
         $profile->cv(CvLanguage::Indonesian);
+    }
+
+    public function test_snapshot_lama_tanpa_kalimat_motivasi_tetap_terbaca(): void
+    {
+        $data = app(ProfileImporter::class)->read($this->fixtureDir())->toArray();
+        unset($data['cover_letter']['motivations'], $data['cover_letter']['text_a'], $data['cover_letter']['text_b']);
+        ProfileSnapshot::create(['data' => $data, 'imported_at' => now()]);
+
+        $profile = ProfileSnapshot::current();
+        $this->assertFalse($profile->hasLetterAddons());
+        $this->assertStringContainsString('Lampiran : {jumlah_lampiran} berkas', $profile->template(LetterFormat::Indonesian));
     }
 
     private function copyFixtures(): string

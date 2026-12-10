@@ -25,6 +25,46 @@ class CoverLetterParserTest extends TestCase
         $this->assertSame('Dengan surat ini, saya bermaksud mengajukan lamaran untuk posisi {posisi} di {nama_perusahaan}.', $r['no_source_sentence']);
         $this->assertSame('Saya juga pernah menjadi ketua panitia acara kampus.', $r['mt_sentence']['id']);
         $this->assertSame('I have also led a campus event as head of the committee.', $r['mt_sentence']['en']);
+        $this->assertSame(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'], array_keys($r['motivations']));
+        $this->assertSame('Motivasi M5 contoh.', $r['motivations']['M5']['id']);
+        $this->assertSame('Example M7 motivation.', $r['motivations']['M7']['en']);
+        $this->assertStringStartsWith('Dengan hormat,', $r['text_a']);
+        $this->assertStringEndsWith('Budi Contoh', $r['text_a']);
+        $this->assertStringStartsWith('Dear {penerima},', $r['text_b']);
+    }
+
+    public function test_motivasi_dan_versi_teks_hilang_dilaporkan(): void
+    {
+        $markdown = $this->fixture('CoverLetter.md');
+        $markdown = preg_replace('/### M3\..*?(?=### M4\.)/s', '', $markdown);
+        $markdown = preg_replace('/(### M6\..*?)\*\*EN:\*\*\n```\n.*?\n```\n/s', '$1', $markdown);
+        $markdown = str_replace('## Versi teks B', '## Versi lain', $markdown);
+
+        try {
+            (new CoverLetterParser)->parse($markdown);
+            $this->fail('ProfileParseException tidak dilempar');
+        } catch (ProfileParseException $e) {
+            $problems = implode("\n", $e->problems());
+            $this->assertCount(3, $e->problems());
+            $this->assertStringContainsString('M3', $problems);
+            $this->assertStringContainsString('M6', $problems);
+            $this->assertStringContainsString('**EN:**', $problems);
+            $this->assertStringContainsString('Versi teks B', $problems);
+        }
+    }
+
+    public function test_kalimat_motivasi_berisi_isian_ditolak(): void
+    {
+        $markdown = str_replace('Motivasi M2 contoh.', 'Saya ingin bergabung dengan {nama_perusahaan}.', $this->fixture('CoverLetter.md'));
+
+        try {
+            (new CoverLetterParser)->parse($markdown);
+            $this->fail('ProfileParseException tidak dilempar');
+        } catch (ProfileParseException $e) {
+            $problems = implode("\n", $e->problems());
+            $this->assertStringContainsString('M2', $problems);
+            $this->assertStringContainsString('{nama_perusahaan}', $problems);
+        }
     }
 
     public function test_hasil_sama_untuk_akhiran_baris_windows(): void

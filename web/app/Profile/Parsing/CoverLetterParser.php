@@ -2,8 +2,10 @@
 
 namespace App\Profile\Parsing;
 
+use App\CoverLetter\MotivationCode;
+
 /**
- * Membaca template surat dan paragraf peran dari CoverLetter.md.
+ * Membaca template surat, template versi teks, paragraf peran, dan kalimat motivasi dari CoverLetter.md.
  */
 final class CoverLetterParser
 {
@@ -18,6 +20,9 @@ final class CoverLetterParser
      *     no_source_sentence: string,
      *     paragraphs: array<string, array{id: string, en: string}>,
      *     mt_sentence: array{id: string, en: string},
+     *     text_a: string,
+     *     text_b: string,
+     *     motivations: array<string, array{id: string, en: string}>,
      * }
      */
     public function parse(string $markdown): array
@@ -58,6 +63,10 @@ final class CoverLetterParser
 
         $mt = $this->mtSentence($markdown, $problems);
 
+        $textA = $this->template($markdown, 'Versi teks A', $problems);
+        $textB = $this->template($markdown, 'Versi teks B', $problems);
+        $motivations = $this->motivations($markdown, $problems);
+
         if ($problems !== []) {
             throw new ProfileParseException($problems);
         }
@@ -68,7 +77,47 @@ final class CoverLetterParser
             'no_source_sentence' => $noSource,
             'paragraphs' => $paragraphs,
             'mt_sentence' => $mt,
+            'text_a' => $textA,
+            'text_b' => $textB,
+            'motivations' => $motivations,
         ];
+    }
+
+    /**
+     * Kalimat motivasi M1-M7. Harus teks biasa: penyusun surat mengisi semua isian dalam satu langkah,
+     * jadi isian di dalam kalimat motivasi akan tercetak apa adanya.
+     *
+     * @param  list<string>  $problems
+     * @return array<string, array{id: string, en: string}>
+     */
+    private function motivations(string $markdown, array &$problems): array
+    {
+        $motivations = [];
+
+        foreach (MotivationCode::cases() as $code) {
+            $name = $code->value;
+            $section = MarkdownText::section($markdown, preg_quote($name, '/').'\.', 3);
+
+            if ($section === null) {
+                $problems[] = self::FILE.": kalimat motivasi {$name} (judul \"### {$name}.\") tidak ditemukan";
+
+                continue;
+            }
+
+            foreach (['id' => '**ID:**', 'en' => '**EN:**'] as $lang => $marker) {
+                $text = MarkdownText::codeBlockAfter($section, $marker);
+
+                if ($text === null || trim($text) === '') {
+                    $problems[] = self::FILE.": kalimat motivasi {$name} bagian {$marker} (blok kode) tidak ditemukan";
+                } elseif (preg_match('/\{[^}]*\}/', $text, $placeholder)) {
+                    $problems[] = self::FILE.": kalimat motivasi {$name} bagian {$marker} berisi isian {$placeholder[0]}; kalimat motivasi harus teks biasa";
+                } else {
+                    $motivations[$name][$lang] = trim($text);
+                }
+            }
+        }
+
+        return $motivations;
     }
 
     /** @param list<string> $problems */

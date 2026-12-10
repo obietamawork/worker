@@ -42,6 +42,8 @@ final class OpenRouterSearch
                     'input' => 'Panggil web search satu kali dengan kueri persis: "'.$query.'". Setelah itu balas hanya dengan kata: selesai',
                     'tools' => [['type' => 'openrouter:web_search', 'parameters' => $parameters]],
                     'max_tool_calls' => 1,
+                    // Tanpa ini model kadang langsung menjawab "selesai" tanpa mencari (terlihat pada data sungguhan).
+                    'tool_choice' => 'required',
                     'max_output_tokens' => 100,
                 ]);
         } catch (ConnectionException) {

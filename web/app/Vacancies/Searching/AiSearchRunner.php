@@ -64,6 +64,7 @@ final class AiSearchRunner
 
         $newUrls = [];
         $stopMessage = null;
+        $callErrors = [];
         foreach ($keywords as $keyword) {
             /** @var SearchKeyword $keyword */
             $keyword->update(['last_used_at' => now()]);
@@ -79,10 +80,18 @@ final class AiSearchRunner
                     break;
                 }
 
+                $callErrors[] = $e->getMessage();
+
                 continue;
             }
 
             $summary['cost'] += $result->cost;
+            if ($result->searches === 0 && $result->results === []) {
+                $callErrors[] = 'Model tidak menjalankan pencarian web.';
+                $this->record($run, $keyword->query, $settings, $result->cost, 0, 0, end($callErrors));
+
+                continue;
+            }
             $this->record($run, $keyword->query, $settings, $result->cost, $result->searches, count($result->results), null);
 
             foreach ($result->results as $item) {
@@ -97,8 +106,9 @@ final class AiSearchRunner
         $summary['cost'] = round($summary['cost'], 6);
         $summary['suggestions'] = $this->suggestions($newUrls);
 
+        $failures = $callErrors === [] ? '' : ' ('.count($callErrors).' gagal: '.$callErrors[0].')';
         $this->finish($run, $summary, $stopMessage
-            ?? "{$summary['queries']} pencarian, {$summary['new']} lowongan baru, biaya US$".number_format($summary['cost'], 4, '.', '').'.');
+            ?? "{$summary['queries']} pencarian{$failures}, {$summary['new']} lowongan baru, biaya US$".number_format($summary['cost'], 4, '.', '').'.');
     }
 
     private function record(VacancyRun $run, string $query, AiSettings $settings, float $cost, int $searches, int $results, ?string $error): void

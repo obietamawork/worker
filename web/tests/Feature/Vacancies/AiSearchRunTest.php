@@ -171,6 +171,22 @@ class AiSearchRunTest extends TestCase
         $this->assertSame(['gagal', 'ok'], AiCall::orderBy('id')->pluck('status')->all());
         $this->assertSame('Pencarian gagal (HTTP 500).', AiCall::orderBy('id')->first()->error);
         $this->assertSame('done', $run->status);
+        $this->assertSame('2 pencarian (1 gagal: Pencarian gagal (HTTP 500).), 0 lowongan baru, biaya US$0.0011.', $run->message);
+    }
+
+    public function test_model_tidak_mencari_dicatat_gagal(): void
+    {
+        // Terlihat pada data sungguhan: model kadang langsung menjawab "selesai" tanpa memanggil pencarian web.
+        AiSettings::save(['per_run' => 1]);
+        $this->fake([FakeOpenRouterSearch::reply([], 0.00002, 0)]);
+
+        $run = $this->runSearch();
+
+        $call = AiCall::sole();
+        $this->assertSame('gagal', $call->status);
+        $this->assertSame('Model tidak menjalankan pencarian web.', $call->error);
+        $this->assertSame(0.00002, (float) $call->cost);
+        $this->assertSame('1 pencarian (1 gagal: Model tidak menjalankan pencarian web.), 0 lowongan baru, biaya US$0.0000.', $run->message);
     }
 
     public function test_usul_pantau(): void

@@ -48,6 +48,7 @@ class OpenRouterSearchTest extends TestCase
                 && $parameters['search_context_size'] === 'low'
                 && $parameters['excluded_domains'] === AiSettings::DEFAULT_BLOCKED
                 && $body['max_tool_calls'] === 1
+                && $body['tool_choice'] === 'required'
                 && $body['max_output_tokens'] === 100
                 && str_contains($body['input'], '"lowongan software engineer fresh graduate Semarang"');
         });

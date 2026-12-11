@@ -138,6 +138,14 @@ class VacancyPageTest extends TestCase
             ->where('vacancies.0.scam.0.source', 'aturan'));
     }
 
+    public function test_tanda_ai_yang_mengutip_peringatan_penipuan_dibuang(): void
+    {
+        $vacancy = $this->vacancy(['ad_text' => 'Waspada penipuan yang mengatasnamakan perusahaan dan meminta biaya administrasi.']);
+        $this->analysis($vacancy, ['scam' => [['flag' => 'Diminta biaya administrasi', 'quote' => 'Waspada penipuan yang mengatasnamakan perusahaan dan meminta biaya administrasi.']]]);
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p->where('vacancies.0.scam', []));
+    }
+
     public function test_skor_dan_detail_analisis(): void
     {
         config(['services.openrouter.key' => '']);

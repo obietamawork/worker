@@ -15,7 +15,9 @@ import {
     type VacancyDetail,
 } from '../../vacancies';
 
-type Props = { vacancy: VacancyDetail; analysing: boolean; ai: AiStatus };
+type AnalysisRun = { status: string; message: string | null };
+
+type Props = { vacancy: VacancyDetail; analysing: boolean; ai: AiStatus; analysis_run: AnalysisRun | null };
 
 function factRows(v: VacancyDetail): [string, string][] {
     const f = v.facts ?? {};
@@ -38,7 +40,7 @@ function factRows(v: VacancyDetail): [string, string][] {
 }
 
 /** Bagian Analisis AI di Detail: hasil, galat, atau tombol untuk menjalankannya (rancangan Plan 5 4.5). */
-function AnalysisPanel({ vacancy, analysing, ai }: Props) {
+function AnalysisPanel({ vacancy, analysing, ai, analysis_run: run }: Props) {
     const a = vacancy.analysis;
     const hint = aiHint(ai) ?? (vacancy.ad_text ? undefined : 'Isi iklan belum terbaca, jadi tidak bisa dianalisis.');
     const label = a === null ? 'Analisis AI' : a.status === 'gagal' ? 'Coba lagi' : 'Analisis ulang';
@@ -88,6 +90,10 @@ function AnalysisPanel({ vacancy, analysing, ai }: Props) {
                 </div>
             )}
 
+            {!analysing && run?.message && (
+                <p className={`text-xs ${run.status === 'failed' ? 'text-red-700' : 'text-slate-600'}`}>Proses terakhir: {run.message}</p>
+            )}
+
             <button
                 type="button"
                 disabled={hint !== undefined || analysing}
@@ -102,9 +108,9 @@ function AnalysisPanel({ vacancy, analysing, ai }: Props) {
     );
 }
 
-export default function Show({ vacancy, analysing, ai }: Props) {
+export default function Show({ vacancy, analysing, ai, analysis_run }: Props) {
     const heading = vacancyHeading(vacancy);
-    const { start, stop } = usePoll(3000, { only: ['vacancy', 'analysing'] }, { autoStart: false });
+    const { start, stop } = usePoll(3000, { only: ['vacancy', 'analysing', 'analysis_run'] }, { autoStart: false });
 
     useEffect(() => {
         if (analysing) start();
@@ -206,7 +212,7 @@ export default function Show({ vacancy, analysing, ai }: Props) {
                 </div>
 
                 <aside className="space-y-6">
-                    <AnalysisPanel vacancy={vacancy} analysing={analysing} ai={ai} />
+                    <AnalysisPanel vacancy={vacancy} analysing={analysing} ai={ai} analysis_run={analysis_run} />
 
                     <section className="rounded-lg border border-slate-200 bg-white p-4">
                         <h2 className="font-semibold">Fakta lowongan</h2>

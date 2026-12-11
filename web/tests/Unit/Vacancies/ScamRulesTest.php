@@ -81,4 +81,26 @@ class ScamRulesTest extends TestCase
         $this->assertSame([], $this->flags(null));
         $this->assertSame([], $this->flags(''));
     }
+
+    public function test_peringatan_dan_penyangkalan_lain_tidak_ditandai(): void
+    {
+        foreach ([
+            'PT Contoh tidak memungut biaya pendaftaran dalam bentuk apa pun.',
+            'Kami tidak pernah meminta biaya pendaftaran kepada pelamar.',
+            'Waspada penipuan yang mengatasnamakan perusahaan dan meminta biaya administrasi.',
+            'Kami tidak pernah meminta transfer uang kepada pelamar!',
+            'There is no application fee.',
+            'We do not request any registration fee from candidates.',
+            'Perusahaan tidak menarik biaya administrasi.',
+        ] as $sentence) {
+            $this->assertSame([], $this->flags($sentence), $sentence);
+        }
+    }
+
+    public function test_kata_tidak_lain_tetap_ditandai(): void
+    {
+        $this->assertSame(ScamRules::FEE, $this->flags('Peserta yang tidak lulus wajib membayar biaya pelatihan Rp500.000.')[0]['flag'] ?? null);
+        $this->assertSame(ScamRules::FEE, $this->flags('Tidak perlu pengalaman, cukup bayar biaya pendaftaran Rp100.000.')[0]['flag'] ?? null);
+        $this->assertSame(ScamRules::FEE, $this->flags('Experience is not required; a registration fee of $50 applies.')[0]['flag'] ?? null);
+    }
 }

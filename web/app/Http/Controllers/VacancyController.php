@@ -9,6 +9,7 @@ use App\Models\Vacancy;
 use App\Models\VacancyRun;
 use App\Settings\AiSettings;
 use App\Vacancies\Analysis\AnalysisRunner;
+use App\Vacancies\Analysis\ProfileDigest;
 use App\Vacancies\Checking\OwnerFacts;
 use App\Vacancies\RunStarter;
 use App\Vacancies\Searching\CostSummary;
@@ -84,6 +85,13 @@ class VacancyController extends Controller
                 ->where('created_at', '>=', now()->subMinutes(RunStarter::STALE_MINUTES))
                 ->exists(),
             'ai' => ['enabled' => $ai->enabled, 'key_present' => AiSettings::keyPresent()],
+            // Pesan proses analisis terakhir untuk lowongan ini, supaya proses yang terhenti tidak berakhir diam-diam.
+            'analysis_run' => VacancyRun::where('kind', 'analisis')
+                ->whereNotIn('status', ['queued', 'running'])
+                ->where('summary->vacancy_id', $vacancy->id)
+                ->latest('id')
+                ->first(['status', 'message'])
+                ?->only(['status', 'message']),
         ]);
     }
 
@@ -156,10 +164,15 @@ class VacancyController extends Controller
     /** Alasan analisis AI belum bisa dijalankan, atau null. Pesannya sama dengan yang dipakai AnalysisRunner. */
     private function analysisBlocked(): ?string
     {
+        $ai = AiSettings::load();
+        $profile = ProfileSnapshot::current();
+
         return match (true) {
-            ! AiSettings::load()->enabled => 'Mode AI belum dinyalakan di Pengaturan.',
+            ! $ai->enabled => 'Mode AI belum dinyalakan di Pengaturan.',
             ! AiSettings::keyPresent() => 'API key OpenRouter belum diisi di web/.env.',
-            ProfileSnapshot::current() === null => 'Impor profil dulu di Pengaturan.',
+            $profile === null => 'Impor profil dulu di Pengaturan.',
+            app(ProfileDigest::class)->from($profile) === null => 'Profil belum memuat CV atau Bank Jawaban. Jalankan Impor ulang.',
+            app(CostSummary::class)->analysesToday() >= $ai->analysisPerDay => "Batas analisis hari ini sudah habis ({$ai->analysisPerDay}).",
             default => null,
         };
     }

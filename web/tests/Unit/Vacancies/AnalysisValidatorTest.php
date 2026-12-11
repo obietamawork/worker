@@ -237,4 +237,38 @@ class AnalysisValidatorTest extends TestCase
         $this->assertSame('Lainnya', $result['role']);
         $this->assertNull($result['score']);
     }
+
+    public function test_batas_waktu_harus_cocok_tanggal_bulan_dan_tahun(): void
+    {
+        $this->assertNull($this->clean(['batas_waktu' => '2026-11-20'])['deadline']);
+        $this->assertNull($this->clean(['batas_waktu' => '2025-12-20'])['deadline']);
+
+        $twoDates = self::AD."\nDibuka 1 Desember sampai 20 Desember 2026.";
+        $this->assertNull($this->clean(['batas_waktu' => '2026-12-01', 'batas_waktu_kutipan' => 'Dibuka 1 Desember sampai 20 Desember 2026'], $twoDates)['deadline']);
+
+        $numeric = self::AD."\nDeadline: 20/12/2026";
+        $this->assertSame('2026-12-20', $this->clean(['batas_waktu_kutipan' => 'Deadline: 20/12/2026'], $numeric)['deadline']);
+    }
+
+    public function test_batas_waktu_tanpa_tahun_diturunkan_dari_tanggal_iklan(): void
+    {
+        $ad = "Lamaran paling lambat 20 Desember.\nKirim sebelum 5 Januari.";
+        $validator = new AnalysisValidator;
+        $december = $this->raw(['batas_waktu' => '2024-12-20', 'batas_waktu_kutipan' => 'paling lambat 20 Desember']);
+        $january = $this->raw(['batas_waktu' => '2026-01-05', 'batas_waktu_kutipan' => 'Kirim sebelum 5 Januari']);
+
+        $this->assertSame('2026-12-20', $validator->clean($december, $ad, '2026-11-25')['deadline']);
+        $this->assertSame('2027-01-05', $validator->clean($january, $ad, '2026-12-11')['deadline']);
+        $this->assertNull($validator->clean($december, $ad)['deadline']);
+    }
+
+    public function test_jurusan_tidak_perlu_kutipan_tentang_pendidikan(): void
+    {
+        $ad = self::AD."\nMenguasai Java/Spring backend and React frontend.";
+
+        $skills = $this->clean(['jurusan_diminta' => 'Java/Spring backend and React frontend', 'jurusan_cocok' => 'tidak'], $ad);
+
+        $this->assertSame('ragu', $skills['major']['verdict']);
+        $this->assertSame('tidak', $this->clean()['major']['verdict']);
+    }
 }

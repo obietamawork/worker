@@ -22,9 +22,16 @@ final class ScamRules
         .'|(?:training|registration|administration|application|processing)\s+fee'
         .'|(?:bayar|membayar|transfer|mentransfer)\s+(?:biaya|uang|dana)/iu';
 
-    private const DENIAL = '/tidak\s+(?:dipungut|dikenakan|ada|perlu\s+membayar)|tanpa\s+(?:dipungut\s+)?biaya|gratis|bebas\s+biaya'
-        .'|ditanggung\s+(?:oleh\s+)?(?:perusahaan|kantor|kami)|dibiayai\s+(?:oleh\s+)?perusahaan'
-        .'|free\s+of\s+charge|no\s+(?:fee|charge)|never\s+(?:ask|charge)|not\s+charge|paid\s+by\s+(?:the\s+)?company|covered\s+by/iu';
+    /**
+     * Kalimat penyangkalan atau peringatan penipuan ("tidak memungut biaya", "There is no application fee",
+     * "Waspada penipuan yang meminta biaya"): iklan sah sering memuatnya, jadi tidak boleh ditandai.
+     */
+    private const DENIAL = '/\b(?:tidak|tak|bukan|tanpa)\s+(?:(?:pernah|akan|ada)\s+)?(?:dipungut|memungut|dikenakan|mengenakan|meminta|menarik|ditarik|membebankan|dibebankan|biaya|bayar'
+        .'|(?:perlu|wajib|harus)\s+(?:membayar|bayar|mentransfer|transfer))'
+        .'|gratis|bebas\s+biaya|ditanggung\s+(?:oleh\s+)?(?:perusahaan|kantor|kami)|dibiayai\s+(?:oleh\s+)?perusahaan'
+        .'|\b(?:waspada|hati-hati|berhati-hati|penipuan|mengatasnamakan|beware|scams?|fraud(?:ulent)?)\b'
+        .'|free\s+of\s+charge|\b(?:never|not|no|don\'t|won\'t)\s+(?:[\w-]+\s+){0,3}?(?:fees?|charges?|payments?|ask|asks|request|requests|charge|collect)\b'
+        .'|paid\s+by\s+(?:the\s+)?company|covered\s+by/iu';
 
     private const TRAVEL_PATTERN = '/(?:tiket|penginapan|hotel|akomodasi|travel)[^.!?\n]{0,60}?(?:wajib|harus)\s+(?:di)?(?:pesan|memesan|beli|membeli|booking|reservasi)'
         .'|(?:wajib|harus)\s+(?:memesan|membeli|booking|reservasi|melakukan\s+(?:pemesanan|reservasi))[^.!?\n]{0,60}?(?:tiket|penginapan|hotel|travel|akomodasi)/iu';
@@ -37,6 +44,12 @@ final class ScamRules
 
     private const WHATSAPP_APPLY = '/(?:kirim|kirimkan|lamaran|lamar|daftar|cv)\b[^.!?\n]{0,40}?(?:whats\s*app|\bwa\b)'
         .'|(?:whats\s*app|\bwa\b)[^.!?\n]{0,30}?(?:kirim|lamaran|daftar|cv)\b/iu';
+
+    /** Kalimat yang menyangkal biaya atau memperingatkan penipuan; dipakai juga untuk tanda dari AI. */
+    public function isDenial(string $sentence): bool
+    {
+        return preg_match(self::DENIAL, $sentence) === 1;
+    }
 
     /** @return list<array{flag: string, quote: string}> */
     public function flags(?string $adText): array
@@ -51,7 +64,7 @@ final class ScamRules
         $flags = [];
         foreach ($this->sentences($adText) as $sentence) {
             $found = match (true) {
-                preg_match(self::FEE_PATTERN, $sentence) === 1 && preg_match(self::DENIAL, $sentence) !== 1 => self::FEE,
+                preg_match(self::FEE_PATTERN, $sentence) === 1 && ! $this->isDenial($sentence) => self::FEE,
                 preg_match(self::TRAVEL_PATTERN, $sentence) === 1 => self::TRAVEL,
                 $stateClaim && preg_match(self::FREE_EMAIL, $sentence) === 1 => self::STATE_EMAIL,
                 ! $hasEmail && preg_match(self::WHATSAPP_APPLY, $sentence) === 1 => self::WHATSAPP,

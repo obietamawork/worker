@@ -20,7 +20,7 @@ final class VacancyFacts
 
     private const DEADLINE_KEYWORDS = 'batas\s+(?:akhir|waktu)(?:\s+pendaftaran|\s+lamaran)?|deadline|ditutup|closing\s+date|closes?\s+on|paling\s+lambat|berlaku\s+(?:hingga|sampai)|apply\s+before|valid\s+until|pendaftaran\s+(?:sampai|hingga)';
 
-    private const MONTHS = [
+    public const MONTHS = [
         'januari' => 1, 'january' => 1, 'jan' => 1,
         'februari' => 2, 'february' => 2, 'feb' => 2, 'pebruari' => 2,
         'maret' => 3, 'march' => 3, 'mar' => 3,

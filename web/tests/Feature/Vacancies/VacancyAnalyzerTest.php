@@ -177,4 +177,12 @@ class VacancyAnalyzerTest extends TestCase
         $this->assertSame(['ok', 50], [VacancyAnalysis::sole()->status, VacancyAnalysis::sole()->result['score']]);
         $this->assertSame('gagal', AiCall::sole()->status);
     }
+
+    public function test_batas_waktu_tanpa_tahun_memakai_tanggal_iklan(): void
+    {
+        $this->vacancy->update(['ad_text' => "Lowongan Programmer PT Contoh.\nLamaran paling lambat 20 Desember.", 'posted_on' => '2026-11-25']);
+        Http::fake(['openrouter.ai/*' => FakeOpenRouterChat::reply(self::answer(['batas_waktu' => '2024-12-20', 'batas_waktu_kutipan' => 'paling lambat 20 Desember']))]);
+
+        $this->assertSame('2026-12-20', $this->analyze()->result['deadline']);
+    }
 }

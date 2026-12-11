@@ -24,20 +24,28 @@ final class AnalysisValidator
     /** Kalimat rekrutmen ("is seeking", "mencari seorang") menandai kutipan tentang posisi, bukan tentang perusahaan. */
     private const HIRING = '/\b(?:is|are)\s+(?:seeking|looking\s+for|hiring)\b|\bseeks?\s+(?:an?|the)\b|\bwe\s+(?:are\s+)?(?:seeking|looking|hiring)\b|\bto\s+join\s+(?:our|the)\b|\bmencari\s+(?:seorang|kandidat|calon|talenta|tenaga)\b|\bmembuka\s+lowongan\b|\bmembutuhkan\s+(?:seorang|kandidat|tenaga)\b|\bdibutuhkan\b|\bbergabung\s+(?:dengan|bersama)\s+(?:kami|tim)\b/iu';
 
+    /** Penanda bahwa kutipan jurusan benar-benar tentang pendidikan, bukan keahlian (temuan data sungguhan #45). */
+    private const EDUCATION = '/\b(?:S-?[123]|D-?[34]|sarjana|diploma|bachelor|master|degree|jurusan|program\s+studi|prodi|pendidikan|lulusan|graduate|major|fakultas|fields?|bidang'
+        .'|teknik|informatika|ilmu|science|engineering|ekonomi|akuntansi|manajemen|hukum|psikologi|komunikasi|statistika|matematika|farmasi|keperawatan|sastra|desain)\b/iu';
+
     private const SENTENCE_REJECT = '/[{}]|https?:\/\/|www\./iu';
 
     private string $ad = '';
 
     private string $adKey = '';
 
+    private ?string $since = null;
+
     /**
      * @param  array<string, mixed>  $raw  jawaban AI sesuai AnalysisSchema
+     * @param  ?string  $since  tanggal iklan (Y-m-d) untuk menurunkan tahun batas waktu yang tidak ditulis di iklan
      * @return array{location: ?string, salary: ?string, deadline: ?string, ipk_min: ?float, age_max: ?int, experience_min: ?int, grad_years: ?array{0: int, 1: int}, major: array{verdict: string, quote: ?string, reason: string}, scam: list<array{flag: string, quote: string}>, role: string, score: ?int, score_reason: string, company_fact: ?string, sentence_id: ?string, sentence_en: ?string}
      */
-    public function clean(array $raw, string $adText): array
+    public function clean(array $raw, string $adText, ?string $since = null): array
     {
         $this->ad = $adText;
         $this->adKey = $this->key($adText);
+        $this->since = $since;
 
         $companyFact = $this->quote($raw['fakta_perusahaan'] ?? null);
         if ($companyFact !== null && (mb_strlen($companyFact) > self::COMPANY_FACT_MAX || preg_match(self::HIRING, $companyFact))) {
@@ -87,8 +95,54 @@ final class AnalysisValidator
         }
 
         $quote = $this->quote($quote);
+        $pairs = $quote === null ? [] : $this->dayMonths($quote);
+        [$year, $month, $day] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        // Kutipan dengan dua tanggal (mis. "dibuka 1 Desember sampai 20 Desember") tidak dipercaya.
+        if (count($pairs) !== 1 || $pairs[0] !== [$day, $month]) {
+            return null;
+        }
 
-        return $quote !== null && preg_match('/(?<!\d)0?'.(int) $m[3].'(?!\d)/', $quote) ? $date : null;
+        if (preg_match('/(?<!\d)(?:19|20)\d{2}(?!\d)/', $quote)) {
+            return preg_match('/(?<!\d)'.$year.'(?!\d)/', $quote) ? $date : null;
+        }
+
+        // Tahun tidak tertulis: tebakan AI tidak dipakai; ambil kemunculan pertama sejak tanggal iklan.
+        if ($this->since === null || ! preg_match('/^(\d{4})-\d{2}-\d{2}$/', $this->since, $s)) {
+            return null;
+        }
+        foreach ([(int) $s[1], (int) $s[1] + 1] as $candidate) {
+            $derived = sprintf('%04d-%02d-%02d', $candidate, $month, $day);
+            if (checkdate($month, $day, $candidate) && $derived >= $this->since) {
+                return $derived;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{0: int, 1: int}> pasangan [tanggal, bulan] berbeda yang disebut kutipan */
+    private function dayMonths(string $quote): array
+    {
+        $names = implode('|', array_map(fn ($name) => preg_quote($name, '/'), array_keys(VacancyFacts::MONTHS)));
+        $pairs = [];
+        preg_match_all('/(?<!\d)(\d{1,2})\s*(?:-\s*)?('.$names.')\b/iu', $quote, $dm, PREG_SET_ORDER);
+        foreach ($dm as $x) {
+            $pairs[] = [(int) $x[1], VacancyFacts::MONTHS[mb_strtolower($x[2])]];
+        }
+        preg_match_all('/\b('.$names.')\.?\s+(\d{1,2})(?!\d)/iu', $quote, $md, PREG_SET_ORDER);
+        foreach ($md as $x) {
+            $pairs[] = [(int) $x[2], VacancyFacts::MONTHS[mb_strtolower($x[1])]];
+        }
+        preg_match_all('/(?<![\d\/.-])(\d{1,2})[\/.-](\d{1,2})(?:[\/.-]\d{2,4})?(?![\d\/.-])/u', $quote, $num, PREG_SET_ORDER);
+        foreach ($num as $x) {
+            $pairs[] = [(int) $x[1], (int) $x[2]];
+        }
+        preg_match_all('/(?<!\d)\d{4}-(\d{1,2})-(\d{1,2})(?!\d)/u', $quote, $iso, PREG_SET_ORDER);
+        foreach ($iso as $x) {
+            $pairs[] = [(int) $x[2], (int) $x[1]];
+        }
+
+        return array_values(array_unique(array_filter($pairs, fn ($p) => $p[0] >= 1 && $p[0] <= 31 && $p[1] >= 1 && $p[1] <= 12), SORT_REGULAR));
     }
 
     private function ipk(mixed $value): ?float
@@ -144,8 +198,8 @@ final class AnalysisValidator
         $quote = $this->quote($raw['jurusan_diminta'] ?? null);
 
         return [
-            // "Tidak memenuhi" memindah lowongan ke tab lain, jadi harus bisa ditunjukkan di iklan.
-            'verdict' => $verdict === 'tidak' && $quote === null ? 'ragu' : $verdict,
+            // "Tidak memenuhi" memindah lowongan ke tab lain, jadi harus bisa ditunjukkan di iklan dengan kutipan tentang pendidikan.
+            'verdict' => $verdict === 'tidak' && ($quote === null || ! preg_match(self::EDUCATION, $quote)) ? 'ragu' : $verdict,
             'quote' => $quote,
             'reason' => $this->text($raw['jurusan_alasan'] ?? null, 200),
         ];

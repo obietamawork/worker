@@ -146,7 +146,8 @@ final class VacancyPresenter
         }
         foreach (is_array($ai['scam'] ?? null) ? $ai['scam'] : [] as $flag) {
             // Kalimat yang sudah ditandai aturan tidak ditampilkan dua kali.
-            if (is_string($flag['flag'] ?? null) && is_string($flag['quote'] ?? null) && ! in_array($this->quoteKey($flag['quote']), $ruleQuotes, true)) {
+            if (is_string($flag['flag'] ?? null) && is_string($flag['quote'] ?? null)
+                && ! in_array($this->quoteKey($flag['quote']), $ruleQuotes, true) && ! $this->scamRules->isDenial($flag['quote'])) {
                 $flags[] = ['flag' => $flag['flag'], 'quote' => $flag['quote'], 'source' => 'ai'];
             }
         }

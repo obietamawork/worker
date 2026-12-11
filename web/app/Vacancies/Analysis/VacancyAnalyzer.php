@@ -68,7 +68,9 @@ TXT;
 
         $this->record($v, $settings, $runId, $reply->cost, null);
 
-        return $this->store($v, $settings, 'ok', $reply->cost, $this->validator->clean($reply->data, $adText), null);
+        $since = $v->posted_on?->toDateString() ?? $v->created_at->setTimezone('Asia/Jakarta')->toDateString();
+
+        return $this->store($v, $settings, 'ok', $reply->cost, $this->validator->clean($reply->data, $adText, $since), null);
     }
 
     private function label(Vacancy $v): string

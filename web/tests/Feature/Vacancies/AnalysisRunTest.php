@@ -260,4 +260,37 @@ class AnalysisRunTest extends TestCase
         AiSettings::save(['analysis_per_run' => 2]);
         $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p->where('analysis', ['pending' => 2, 'estimate' => '±US$0,0006']));
     }
+
+    public function test_tombol_analisis_terblokir_batas_harian_dan_profil_kosong(): void
+    {
+        Queue::fake();
+        $v = $this->vacancy();
+        AiSettings::save(['analysis_per_day' => 1]);
+        AiCall::create(['query' => '#1', 'engine' => AiCall::ANALYSIS_ENGINE, 'model' => 'm/x', 'cost' => 0.0002, 'status' => 'ok']);
+
+        $this->post("/lowongan/{$v->id}/analisis")->assertSessionHas('flash.error', 'Batas analisis hari ini sudah habis (1).');
+        $this->post('/lowongan/analisis')->assertSessionHas('flash.error', 'Batas analisis hari ini sudah habis (1).');
+
+        AiSettings::save(['analysis_per_day' => 100]);
+        $data = ProfileSnapshot::current()->toArray();
+        $data['cv'] = null;
+        $data['bank_jawaban'] = null;
+        ProfileSnapshot::query()->delete();
+        ProfileSnapshot::create(['data' => $data, 'imported_at' => now()]);
+
+        $this->post("/lowongan/{$v->id}/analisis")->assertSessionHas('flash.error', 'Profil belum memuat CV atau Bank Jawaban. Jalankan Impor ulang.');
+        Queue::assertNothingPushed();
+    }
+
+    public function test_detail_menampilkan_proses_terakhir_lowongan_itu(): void
+    {
+        $v = $this->vacancy();
+        $other = $this->vacancy();
+        VacancyRun::create(['kind' => 'analisis', 'status' => 'done', 'summary' => ['analyzed' => 0, 'vacancy_id' => $v->id], 'message' => 'Kunci OpenRouter ditolak.', 'finished_at' => now()]);
+        VacancyRun::create(['kind' => 'analisis', 'status' => 'done', 'summary' => ['analyzed' => 1, 'vacancy_id' => $other->id], 'message' => '1 lowongan dianalisis, biaya US$0.0004.', 'finished_at' => now()]);
+        VacancyRun::create(['kind' => 'analisis', 'status' => 'done', 'summary' => ['analyzed' => 3], 'message' => '3 lowongan dianalisis, biaya US$0.0010.', 'finished_at' => now()]);
+
+        $this->get("/lowongan/{$v->id}")->assertInertia(fn (Assert $p) => $p->where('analysis_run', ['status' => 'done', 'message' => 'Kunci OpenRouter ditolak.']));
+        $this->get("/lowongan/{$this->vacancy()->id}")->assertInertia(fn (Assert $p) => $p->where('analysis_run', null));
+    }
 }

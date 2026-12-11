@@ -23,11 +23,15 @@ final class ProfileDigest
     private const SCRUB = [
         '/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u',
         '#\b(?:https?://|www\.)\S+#iu',
-        '#\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|id|io|dev|net|org|me|app|co)/\S*#iu',
         // Telepon: +62…, (0271) 123456, 0812-…; rentang tahun seperti "2020 - 2024" tidak tersentuh.
         '/(?:\+62|\(0\d{2,4}\)|(?<![\w])0\d)[\d\s().-]{5,}\d/u',
         '/\b\d{16}\b/u',
     ];
+
+    /** Domain dengan atau tanpa jalur (budicontoh.dev, x.vercel.app, budi.github.io/porto); nama teknologi di KEEP dibiarkan. */
+    private const DOMAIN = '#\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|id|io|dev|net|org|me|app|co|xyz|site|tech|online|web|page|link|biz|info|ai|to)\b(?:/\S*)?#iu';
+
+    private const KEEP = ['asp.net', 'ado.net', 'vb.net', 'socket.io', 'draw.io'];
 
     public function from(Profile $profile): ?string
     {
@@ -103,8 +107,11 @@ final class ProfileDigest
     private function scrub(string $text, string $name): string
     {
         $text = preg_replace(self::SCRUB, '', $text) ?? '';
-        if (trim($name) !== '') {
-            $text = preg_replace('/'.preg_quote(trim($name), '/').'/iu', '[nama]', $text) ?? '';
+        $text = preg_replace_callback(self::DOMAIN, fn (array $m) => in_array(mb_strtolower($m[0]), self::KEEP, true) ? $m[0] : '', $text) ?? '';
+        $words = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($words !== []) {
+            // Nama juga ditulis tanpa spasi di akun dan alamat: budicontoh, budi_contoh, budi.contoh.
+            $text = preg_replace('/'.implode('[\s._-]*', array_map(fn ($w) => preg_quote($w, '/'), $words)).'/iu', '[nama]', $text) ?? '';
         }
 
         // Sisa tanda baca dari kontak yang dihapus, mis. "Hubungi , , atau  dan ."

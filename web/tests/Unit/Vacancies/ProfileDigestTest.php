@@ -104,4 +104,23 @@ class ProfileDigestTest extends TestCase
 
         $this->assertLessThanOrEqual(ProfileDigest::MAX, mb_strlen((new ProfileDigest)->from(Profile::fromArray($data))));
     }
+
+    public function test_domain_tanpa_garis_miring_dan_nama_tanpa_spasi_dihapus(): void
+    {
+        $data = $this->profile->toArray();
+        $data['cv']['id']['sections'][0]['blocks'] = [[
+            'type' => 'paragraph',
+            'lines' => [
+                'Demo di budicontoh.dev, absensi-budi.vercel.app, budicontoh.github.io, dan toko.my.id; akun @budi_contoh.',
+                'Memakai ASP.NET, Socket.io, dan Node.js.',
+            ],
+        ]];
+
+        $text = (new ProfileDigest)->from(Profile::fromArray($data));
+
+        foreach (['budicontoh', 'budi_contoh', 'vercel.app', 'github.io', 'my.id', '.dev'] as $private) {
+            $this->assertStringNotContainsString($private, $text);
+        }
+        $this->assertStringContainsString('Memakai ASP.NET, Socket.io, dan Node.js.', $text);
+    }
 }

@@ -103,4 +103,16 @@ class ScamRulesTest extends TestCase
         $this->assertSame(ScamRules::FEE, $this->flags('Tidak perlu pengalaman, cukup bayar biaya pendaftaran Rp100.000.')[0]['flag'] ?? null);
         $this->assertSame(ScamRules::FEE, $this->flags('Experience is not required; a registration fee of $50 applies.')[0]['flag'] ?? null);
     }
+
+    public function test_kata_peringatan_tidak_menutupi_permintaan_biaya(): void
+    {
+        foreach ([
+            'Ini bukan penipuan, peserta wajib transfer biaya pelatihan ke rekening panitia.',
+            'Pelatihan gratis, tetapi peserta wajib membayar biaya seragam.',
+            'Kami tidak memungut biaya, cukup transfer biaya administrasi Rp150.000 ke panitia.',
+        ] as $sentence) {
+            $this->assertSame(ScamRules::FEE, $this->flags($sentence)[0]['flag'] ?? null, $sentence);
+            $this->assertFalse((new ScamRules)->isDenial($sentence), $sentence);
+        }
+    }
 }

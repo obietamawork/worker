@@ -24,14 +24,19 @@ final class ScamRules
 
     /**
      * Kalimat penyangkalan atau peringatan penipuan ("tidak memungut biaya", "There is no application fee",
-     * "Waspada penipuan yang meminta biaya"): iklan sah sering memuatnya, jadi tidak boleh ditandai.
+     * "Waspada penipuan yang meminta biaya"): iklan sah sering memuatnya, jadi tidak boleh ditandai. Negasinya harus
+     * langsung mengenai biaya; kata lepas seperti "bukan penipuan" atau "gratis" tidak cukup.
      */
-    private const DENIAL = '/\b(?:tidak|tak|bukan|tanpa)\s+(?:(?:pernah|akan|ada)\s+)?(?:dipungut|memungut|dikenakan|mengenakan|meminta|menarik|ditarik|membebankan|dibebankan|biaya|bayar'
+    private const DENIAL = '/\b(?:tidak|tak|tanpa)\s+(?:(?:pernah|akan|ada)\s+)?(?:dipungut|memungut|dikenakan|mengenakan|meminta|menarik|ditarik|membebankan|dibebankan|biaya|bayar'
         .'|(?:perlu|wajib|harus)\s+(?:membayar|bayar|mentransfer|transfer))'
-        .'|gratis|bebas\s+biaya|ditanggung\s+(?:oleh\s+)?(?:perusahaan|kantor|kami)|dibiayai\s+(?:oleh\s+)?perusahaan'
-        .'|\b(?:waspada|hati-hati|berhati-hati|penipuan|mengatasnamakan|beware|scams?|fraud(?:ulent)?)\b'
+        .'|\bjangan\s+(?:pernah\s+)?(?:membayar|bayar|mentransfer|transfer|mengirim(?:kan)?\s+uang)'
+        .'|\b(?:waspada|hati-hati|berhati-hati(?:lah)?)\s+(?:terhadap\s+|dengan\s+|atas\s+)?(?:segala\s+(?:bentuk\s+)?)?(?:penipuan|oknum|pihak|modus)|\bmengatasnamakan\b|\bbeware\s+of\b'
+        .'|bebas\s+biaya|ditanggung\s+(?:oleh\s+)?(?:perusahaan|kantor|kami)|dibiayai\s+(?:oleh\s+)?perusahaan'
         .'|free\s+of\s+charge|\b(?:never|not|no|don\'t|won\'t)\s+(?:[\w-]+\s+){0,3}?(?:fees?|charges?|payments?|ask|asks|request|requests|charge|collect)\b'
         .'|paid\s+by\s+(?:the\s+)?company|covered\s+by/iu';
+
+    /** Nominal atau nomor rekening berarti ada perintah bayar sungguhan, walau kalimatnya juga memuat penyangkalan. */
+    private const PAYMENT_DETAIL = '/(?:\bRp\.?|\bIDR|\$|\bUSD)\s?\d|\bno(?:mor)?\.?\s*rek(?:ening)?\b/iu';
 
     private const TRAVEL_PATTERN = '/(?:tiket|penginapan|hotel|akomodasi|travel)[^.!?\n]{0,60}?(?:wajib|harus)\s+(?:di)?(?:pesan|memesan|beli|membeli|booking|reservasi)'
         .'|(?:wajib|harus)\s+(?:memesan|membeli|booking|reservasi|melakukan\s+(?:pemesanan|reservasi))[^.!?\n]{0,60}?(?:tiket|penginapan|hotel|travel|akomodasi)/iu';
@@ -48,7 +53,7 @@ final class ScamRules
     /** Kalimat yang menyangkal biaya atau memperingatkan penipuan; dipakai juga untuk tanda dari AI. */
     public function isDenial(string $sentence): bool
     {
-        return preg_match(self::DENIAL, $sentence) === 1;
+        return preg_match(self::DENIAL, $sentence) === 1 && preg_match(self::PAYMENT_DETAIL, $sentence) !== 1;
     }
 
     /** @return list<array{flag: string, quote: string}> */

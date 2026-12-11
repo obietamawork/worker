@@ -120,6 +120,7 @@ class VacancyAnalyzerTest extends TestCase
                 && str_contains($user, "IKLAN (PT Contoh · Programmer):\nPT Contoh membangun")
                 && str_contains($user, 'Gaji Rp5.000.000 per bulan')
                 && stripos($body['messages'][0]['content'], 'persis') !== false
+                && str_contains($body['messages'][0]['content'], 'bukan tugas atau syarat posisi')
                 && $body['response_format']['json_schema']['name'] === 'analisis_lowongan';
         });
     }

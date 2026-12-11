@@ -31,6 +31,8 @@ tanda_penipuan: hanya hal yang mencurigakan bagi pencari kerja, misalnya diminta
 
 kategori_peran dan skor 0-100: seberapa cocok pelamar untuk posisi ini. alasan_skor maksimal 2 kalimat dan hanya boleh merujuk fakta yang ada di profil pelamar.
 
+fakta_perusahaan: kutipan tentang PERUSAHAAN itu sendiri, misalnya produk, layanan, pelanggan, industri, skala, pencapaian, atau misinya; bukan tugas atau syarat posisi. Null kalau iklan tidak memuat fakta seperti itu.
+
 kalimat_id dan kalimat_en: satu kalimat surat lamaran (orang pertama, maksimal 35 kata) yang menghubungkan fakta_perusahaan dengan satu pengalaman, proyek, atau teknologi nyata dari profil pelamar. Jangan mengulang tugas pekerjaan dari iklan, jangan memuji secara umum (mis. "perusahaan terkemuka"), jangan menyebut nama pelamar, dan jangan menambah fakta yang tidak ada di profil. Null kalau fakta_perusahaan null.
 TXT;
 

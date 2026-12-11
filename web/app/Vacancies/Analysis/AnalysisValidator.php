@@ -21,6 +21,9 @@ final class AnalysisValidator
 
     private const FRESH = '/fresh\s*grad|lulusan\s+baru|tanpa\s+pengalaman|no\s+(?:prior\s+)?experience|tidak\s+(?:harus|wajib|perlu)\s+berpengalaman|\b0\s*(?:tahun|years?)\b/iu';
 
+    /** Kalimat rekrutmen ("is seeking", "mencari seorang") menandai kutipan tentang posisi, bukan tentang perusahaan. */
+    private const HIRING = '/\b(?:is|are)\s+(?:seeking|looking\s+for|hiring)\b|\bseeks?\s+(?:an?|the)\b|\bwe\s+(?:are\s+)?(?:seeking|looking|hiring)\b|\bto\s+join\s+(?:our|the)\b|\bmencari\s+(?:seorang|kandidat|calon|talenta|tenaga)\b|\bmembuka\s+lowongan\b|\bmembutuhkan\s+(?:seorang|kandidat|tenaga)\b|\bdibutuhkan\b|\bbergabung\s+(?:dengan|bersama)\s+(?:kami|tim)\b/iu';
+
     private const SENTENCE_REJECT = '/[{}]|https?:\/\/|www\./iu';
 
     private string $ad = '';
@@ -37,7 +40,7 @@ final class AnalysisValidator
         $this->adKey = $this->key($adText);
 
         $companyFact = $this->quote($raw['fakta_perusahaan'] ?? null);
-        if ($companyFact !== null && mb_strlen($companyFact) > self::COMPANY_FACT_MAX) {
+        if ($companyFact !== null && (mb_strlen($companyFact) > self::COMPANY_FACT_MAX || preg_match(self::HIRING, $companyFact))) {
             $companyFact = null;
         }
 

@@ -198,6 +198,21 @@ class AnalysisValidatorTest extends TestCase
         $this->assertNull($this->clean(['kalimat_id' => str_repeat('kata ', 100)])['sentence_id']);
     }
 
+    public function test_fakta_perusahaan_berisi_kalimat_rekrutmen_dibuang(): void
+    {
+        foreach ([
+            'Contoh Soft, a leading software solutions provider, is seeking a Senior Full Stack Developer to join our team',
+            'PT Contoh seeks an entry-level software professional to drive full software development tasks',
+            'PT Contoh sedang mencari seorang Programmer untuk tim di Semarang',
+            'Dibutuhkan segera Programmer untuk koperasi di Jawa Tengah',
+        ] as $lead) {
+            $result = $this->clean(['fakta_perusahaan' => $lead], $lead."\n".self::AD);
+
+            $this->assertNull($result['company_fact'], $lead);
+            $this->assertNull($result['sentence_id'], $lead);
+        }
+    }
+
     public function test_fakta_perusahaan_terlalu_panjang_dibuang_beserta_kalimatnya(): void
     {
         $lead = 'PT Contoh, penyedia solusi perangkat lunak terkemuka, mencari Programmer untuk merancang, membangun, menguji, '

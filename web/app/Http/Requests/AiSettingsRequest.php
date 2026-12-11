@@ -27,6 +27,10 @@ class AiSettingsRequest extends FormRequest
             'engine' => ['required', Rule::in(array_column(AiSettings::engines(), 'value'))],
             'per_run' => ['required', 'integer', 'between:1,30'],
             'per_day' => ['required', 'integer', 'between:1,200'],
+            // 'sometimes': form lama tanpa isian analisis tetap bisa disimpan; nilai yang ada dipertahankan.
+            'analysis_model' => ['sometimes', 'required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+\/[a-z0-9._:-]+$/i'],
+            'analysis_per_run' => ['sometimes', 'required', 'integer', 'between:1,50'],
+            'analysis_per_day' => ['sometimes', 'required', 'integer', 'between:1,300'],
             'blocked_domains' => ['nullable', 'string', 'max:5000', function (string $attribute, mixed $value, Closure $fail): void {
                 foreach (preg_split('/\R/u', (string) $value) ?: [] as $line) {
                     $line = trim($line);

@@ -6,7 +6,9 @@ use App\Applications\ApplicationStatus;
 use App\Models\Application;
 use App\Models\SearchKeyword;
 use App\Models\Vacancy;
+use App\Models\VacancyAnalysis;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,5 +58,30 @@ class VacancySchemaTest extends TestCase
         );
 
         $this->assertTrue($application->fresh()->vacancy->is($vacancy));
+    }
+
+    public function test_analisis_satu_per_lowongan(): void
+    {
+        $vacancy = Vacancy::create([
+            'url' => 'https://career.contoh.test/jobs/3',
+            'domain' => 'career.contoh.test',
+            'source' => 'pantauan',
+            'read_status' => 'ok',
+        ]);
+
+        VacancyAnalysis::create([
+            'vacancy_id' => $vacancy->id,
+            'status' => 'ok',
+            'model' => 'google/gemini-2.5-flash-lite',
+            'cost' => 0.0002,
+            'result' => ['ipk_min' => 3.0],
+        ]);
+
+        $analysis = $vacancy->fresh()->analysis;
+        $this->assertSame(3.0, $analysis->result['ipk_min']);
+        $this->assertSame(0.0002, $analysis->cost);
+
+        $this->expectException(QueryException::class);
+        VacancyAnalysis::create(['vacancy_id' => $vacancy->id, 'status' => 'ok', 'model' => 'm/x']);
     }
 }

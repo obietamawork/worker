@@ -20,6 +20,9 @@ type Props = {
         per_run: number;
         per_day: number;
         blocked_domains: string;
+        analysis_model: string;
+        analysis_per_run: number;
+        analysis_per_day: number;
         key_present: boolean;
         engines: Engine[];
         cost: { today: number; month: number };
@@ -133,6 +136,9 @@ export default function SettingsIndex({ importedAt, profilePath, ai, keywords, w
         per_run: ai.per_run,
         per_day: ai.per_day,
         blocked_domains: ai.blocked_domains,
+        analysis_model: ai.analysis_model,
+        analysis_per_run: ai.analysis_per_run,
+        analysis_per_day: ai.analysis_per_day,
     });
     const keywordForm = useForm({ query: '' });
     const watchForm = useForm({ url: prefillWatch ?? '', company: '' });
@@ -229,6 +235,37 @@ export default function SettingsIndex({ importedAt, profilePath, ai, keywords, w
                             className={inputClass}
                             value={aiForm.data.per_day}
                             onChange={(e) => aiForm.setData('per_day', Number(e.target.value))}
+                        />
+                    </Field>
+                </div>
+
+                <h3 className="mt-5 text-sm font-semibold text-slate-800">Analisis lowongan</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                    Satu panggilan AI per lowongan (±US$0,0003) untuk melengkapi fakta, menilai jurusan, tanda penipuan, skor, dan kalimat perusahaan.
+                    Hanya berjalan saat tombol Analisis AI ditekan.
+                </p>
+                <div className="mt-2 grid gap-4 sm:grid-cols-3">
+                    <Field label="Model analisis" error={aiForm.errors.analysis_model}>
+                        <input className={inputClass} value={aiForm.data.analysis_model} onChange={(e) => aiForm.setData('analysis_model', e.target.value)} />
+                    </Field>
+                    <Field label="Batas analisis per proses (1-50)" error={aiForm.errors.analysis_per_run}>
+                        <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            className={inputClass}
+                            value={aiForm.data.analysis_per_run}
+                            onChange={(e) => aiForm.setData('analysis_per_run', Number(e.target.value))}
+                        />
+                    </Field>
+                    <Field label="Batas analisis per hari (1-300)" error={aiForm.errors.analysis_per_day}>
+                        <input
+                            type="number"
+                            min={1}
+                            max={300}
+                            className={inputClass}
+                            value={aiForm.data.analysis_per_day}
+                            onChange={(e) => aiForm.setData('analysis_per_day', Number(e.target.value))}
                         />
                     </Field>
                 </div>

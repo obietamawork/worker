@@ -20,6 +20,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AiCall extends Model
 {
+    /** Nilai `engine` untuk panggilan analisis lowongan (Plan 5); selain itu nama mesin pencari. */
+    public const ANALYSIS_ENGINE = 'analisis';
+
     protected $fillable = ['vacancy_run_id', 'query', 'engine', 'model', 'cost', 'searches', 'results', 'status', 'error'];
 
     protected function casts(): array

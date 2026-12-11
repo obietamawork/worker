@@ -16,6 +16,9 @@ final readonly class AiSettings
         'prosple.com', 'dealls.com',
     ];
 
+    /** Perkiraan biaya satu analisis lowongan dalam US$ (spike Plan 5: ±0,0001-0,0003). */
+    public const ANALYSIS_USD = 0.0003;
+
     private const KEY = 'ai';
 
     private const ENGINES = [
@@ -32,6 +35,9 @@ final readonly class AiSettings
         public int $perRun,
         public int $perDay,
         public array $blockedDomains,
+        public string $analysisModel = 'google/gemini-2.5-flash-lite',
+        public int $analysisPerRun = 20,
+        public int $analysisPerDay = 100,
     ) {}
 
     public static function load(): self
@@ -47,10 +53,13 @@ final readonly class AiSettings
             (int) $values['per_run'],
             (int) $values['per_day'],
             array_values(array_map('strval', (array) $values['blocked_domains'])),
+            (string) $values['analysis_model'],
+            (int) $values['analysis_per_run'],
+            (int) $values['analysis_per_day'],
         );
     }
 
-    /** @param array{enabled?: bool, model?: string, engine?: string, per_run?: int, per_day?: int, blocked_domains?: list<string>} $values */
+    /** @param array{enabled?: bool, model?: string, engine?: string, per_run?: int, per_day?: int, blocked_domains?: list<string>, analysis_model?: string, analysis_per_run?: int, analysis_per_day?: int} $values */
     public static function save(array $values): void
     {
         $current = self::load();
@@ -62,6 +71,9 @@ final readonly class AiSettings
             'per_run' => (int) ($values['per_run'] ?? $current->perRun),
             'per_day' => (int) ($values['per_day'] ?? $current->perDay),
             'blocked_domains' => array_values($values['blocked_domains'] ?? $current->blockedDomains),
+            'analysis_model' => (string) ($values['analysis_model'] ?? $current->analysisModel),
+            'analysis_per_run' => (int) ($values['analysis_per_run'] ?? $current->analysisPerRun),
+            'analysis_per_day' => (int) ($values['analysis_per_day'] ?? $current->analysisPerDay),
         ]]);
     }
 
@@ -95,7 +107,7 @@ final readonly class AiSettings
         return self::ENGINES[$this->engine]['usd'];
     }
 
-    /** @return array{enabled: bool, model: string, engine: string, per_run: int, per_day: int, blocked_domains: list<string>} */
+    /** @return array{enabled: bool, model: string, engine: string, per_run: int, per_day: int, blocked_domains: list<string>, analysis_model: string, analysis_per_run: int, analysis_per_day: int} */
     private static function defaults(): array
     {
         return [
@@ -105,6 +117,9 @@ final readonly class AiSettings
             'per_run' => 10,
             'per_day' => 30,
             'blocked_domains' => self::DEFAULT_BLOCKED,
+            'analysis_model' => 'google/gemini-2.5-flash-lite',
+            'analysis_per_run' => 20,
+            'analysis_per_day' => 100,
         ];
     }
 }

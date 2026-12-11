@@ -5,7 +5,7 @@ namespace App\Vacancies\Searching;
 use App\Models\AiCall;
 use Carbon\CarbonImmutable;
 
-/** Biaya pencarian AI hari ini dan bulan ini, menurut kalender Asia/Jakarta. */
+/** Biaya AI (pencarian dan analisis) hari ini dan bulan ini, menurut kalender Asia/Jakarta. */
 final class CostSummary
 {
     private const TIMEZONE = 'Asia/Jakarta';
@@ -20,9 +20,16 @@ final class CostSummary
         return round((float) $this->between('month')->sum('cost'), 6);
     }
 
+    /** Jumlah pencarian hari ini, untuk batas pencarian per hari; panggilan analisis tidak dihitung. */
     public function callsToday(): int
     {
-        return $this->between('day')->count();
+        return $this->between('day')->where('engine', '!=', AiCall::ANALYSIS_ENGINE)->count();
+    }
+
+    /** Jumlah analisis lowongan hari ini, untuk batas analisis per hari. */
+    public function analysesToday(): int
+    {
+        return $this->between('day')->where('engine', AiCall::ANALYSIS_ENGINE)->count();
     }
 
     private function between(string $unit)

@@ -35,6 +35,9 @@ class SettingsController extends Controller
                 'per_run' => $ai->perRun,
                 'per_day' => $ai->perDay,
                 'blocked_domains' => implode("\n", $ai->blockedDomains),
+                'analysis_model' => $ai->analysisModel,
+                'analysis_per_run' => $ai->analysisPerRun,
+                'analysis_per_day' => $ai->analysisPerDay,
                 'key_present' => AiSettings::keyPresent(),
                 'engines' => AiSettings::engines(),
                 'cost' => ['today' => $costs->today(), 'month' => $costs->month()],
@@ -65,6 +68,9 @@ class SettingsController extends Controller
             'engine' => $request->validated('engine'),
             'per_run' => (int) $request->validated('per_run'),
             'per_day' => (int) $request->validated('per_day'),
+            'analysis_model' => $request->validated('analysis_model'),
+            'analysis_per_run' => $request->has('analysis_per_run') ? (int) $request->validated('analysis_per_run') : null,
+            'analysis_per_day' => $request->has('analysis_per_day') ? (int) $request->validated('analysis_per_day') : null,
             // Tanpa isian daftar blokir sama sekali, daftar lama dipertahankan (bukan dikosongkan).
             'blocked_domains' => $request->has('blocked_domains') ? $request->blockedDomains() : AiSettings::load()->blockedDomains,
         ]);

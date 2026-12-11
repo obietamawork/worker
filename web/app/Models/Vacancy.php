@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable $updated_at
  * @property-read ?Application $application
  * @property-read ?WatchedPage $watchedPage
+ * @property-read ?VacancyAnalysis $analysis
  */
 class Vacancy extends Model
 {
@@ -70,6 +71,12 @@ class Vacancy extends Model
     public function application(): HasOne
     {
         return $this->hasOne(Application::class)->latestOfMany('id');
+    }
+
+    /** @return HasOne<VacancyAnalysis, $this> */
+    public function analysis(): HasOne
+    {
+        return $this->hasOne(VacancyAnalysis::class);
     }
 
     /** @return BelongsTo<WatchedPage, $this> */

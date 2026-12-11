@@ -7,6 +7,7 @@ use App\CoverLetter\CoverLetterBuilder;
 use App\Models\Application;
 use App\Models\ProfileSnapshot;
 use App\Models\Vacancy;
+use App\Models\VacancyAnalysis;
 use App\Profile\ProfileImporter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -235,7 +236,31 @@ class CoverLetterPageTest extends TestCase
             ->where('prefill.source', 'career.contoh.test')
             ->where('prefill.adText', 'Kualifikasi: pengalaman Laravel')
             ->where('prefill.format', 'id')
-            ->where('prefill.vacancyId', $vacancy->id));
+            ->where('prefill.vacancyId', $vacancy->id)
+            ->where('prefill.reason', null));
+    }
+
+    public function test_prefill_memuat_kalimat_ai_sesuai_bahasa(): void
+    {
+        $id = Vacancy::create([
+            'url' => 'https://career.contoh.test/jobs/1', 'domain' => 'career.contoh.test', 'source' => 'pantauan',
+            'company' => 'PT Contoh Maju', 'position' => 'Backend Developer', 'ad_text' => 'Kualifikasi: pengalaman Laravel', 'read_status' => 'ok',
+        ]);
+        $en = Vacancy::create([
+            'url' => 'https://career.contoh.test/jobs/2', 'domain' => 'career.contoh.test', 'source' => 'pantauan',
+            'company' => 'PT Global', 'position' => 'Backend Developer', 'read_status' => 'ok',
+            'ad_text' => "Requirements: experience with Laravel.\nQualifications: you will build APIs. We are a growing team.",
+        ]);
+        foreach ([$id, $en] as $vacancy) {
+            VacancyAnalysis::create(['vacancy_id' => $vacancy->id, 'status' => 'ok', 'model' => 'm/x', 'cost' => 0.0002, 'result' => [
+                'company_fact' => 'fakta', 'sentence_id' => 'Kalimat bahasa Indonesia.', 'sentence_en' => 'English sentence.',
+            ]]);
+        }
+
+        $this->get('/cover-letter?lowongan='.$id->id)->assertInertia(fn (Assert $p) => $p->where('prefill.reason', 'Kalimat bahasa Indonesia.'));
+        $this->get('/cover-letter?lowongan='.$en->id)->assertInertia(fn (Assert $p) => $p
+            ->where('prefill.format', 'en')
+            ->where('prefill.reason', 'English sentence.'));
     }
 
     public function test_isian_dari_lamaran(): void
@@ -246,7 +271,8 @@ class CoverLetterPageTest extends TestCase
             ->where('prefill.company', 'PT Lamaran')
             ->where('prefill.position', 'Data Analyst')
             ->where('prefill.adText', null)
-            ->where('prefill.vacancyId', null));
+            ->where('prefill.vacancyId', null)
+            ->where('prefill.reason', null));
     }
 
     public function test_lowongan_tidak_ada(): void

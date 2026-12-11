@@ -18,7 +18,16 @@ type Props = {
     motivations: Paragraph[];
     defaults: { recipient: Record<Format, string> };
     /** Isian awal dari baris lowongan (?lowongan=) atau baris lamaran (?lamaran=); null kalau form dibuka biasa. */
-    prefill: { company: string | null; position: string | null; source: string | null; adText: string | null; format: Format; vacancyId: number | null } | null;
+    prefill: {
+        company: string | null;
+        position: string | null;
+        source: string | null;
+        adText: string | null;
+        format: Format;
+        vacancyId: number | null;
+        /** Kalimat perusahaan dari analisis AI (Plan 5), dalam bahasa format surat. */
+        reason: string | null;
+    } | null;
 };
 
 type Preview = {
@@ -68,7 +77,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
     const [source, setSource] = useState(prefill?.source ?? '');
     const [checked, setChecked] = useState<string[]>(attachments.filter((a) => a === 'CV'));
     const [adText, setAdText] = useState(prefill?.adText ?? '');
-    const [reason, setReason] = useState('');
+    const [reason, setReason] = useState(prefill?.reason ?? '');
     const [paragraph, setParagraph] = useState('');
     const [motivation, setMotivation] = useState('');
 
@@ -328,6 +337,9 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                     <Field label={`Alasan tertarik (opsional, ${reason.length}/600)`} error={errors.reason?.[0]}>
                         <textarea className={`${inputClass} h-16`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="1-2 kalimat dari isi iklan atau tulisan Anda sendiri" />
                     </Field>
+                    {prefill?.reason && reason === prefill.reason && (
+                        <p className="mt-1 text-xs text-violet-800">Diisi dari analisis AI. Periksa dan ubah bila perlu sebelum mengunduh.</p>
+                    )}
                 </div>
 
                 <Field label="Paragraf peran" error={errors.paragraph?.[0]}>

@@ -6,6 +6,7 @@ use App\Applications\ApplicationStatus;
 use App\Models\Application;
 use App\Models\ProfileSnapshot;
 use App\Models\Vacancy;
+use App\Models\VacancyAnalysis;
 use App\Profile\ProfileImporter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,6 +60,34 @@ class QuickActionTest extends TestCase
         $this->assertSame('https://career.contoh.test/jobs/1', $application->job_url);
         $this->assertSame('id', $application->letter_format);
         $this->assertStringContainsString('PT Contoh Maju', $application->letter_text);
+    }
+
+    /** @param array<string, mixed> $result */
+    private function analysed(Vacancy $vacancy, array $result): void
+    {
+        VacancyAnalysis::create(['vacancy_id' => $vacancy->id, 'status' => 'ok', 'model' => 'm/x', 'cost' => 0.0002, 'result' => $result]);
+    }
+
+    public function test_surat_dengan_kalimat_ai_membuka_form(): void
+    {
+        $vacancy = $this->vacancy();
+        $this->analysed($vacancy, ['company_fact' => 'PT Contoh Maju melayani 200 koperasi', 'sentence_id' => 'Pengalaman saya membangun aplikasi absensi cocok dengan layanan koperasi PT Contoh Maju.', 'sentence_en' => 'My attendance app fits.']);
+
+        $response = $this->postJson("/lowongan/{$vacancy->id}/surat");
+
+        $response->assertOk()
+            ->assertJsonPath('open', '/cover-letter?lowongan='.$vacancy->id)
+            ->assertJsonPath('reason', 'Kalimat perusahaan dari AI sudah diisi. Periksa dulu, lalu unduh.');
+        $this->assertSame(0, Application::count());
+    }
+
+    public function test_surat_tanpa_kalimat_ai_tetap_langsung_pdf(): void
+    {
+        $vacancy = $this->vacancy();
+        $this->analysed($vacancy, ['company_fact' => null, 'sentence_id' => null, 'sentence_en' => null]);
+        VacancyAnalysis::create(['vacancy_id' => $this->vacancy(['url' => 'https://career.contoh.test/jobs/2'])->id, 'status' => 'gagal', 'model' => 'm/x', 'cost' => 0.0, 'result' => null]);
+
+        $this->post("/lowongan/{$vacancy->id}/surat")->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_surat_dengan_peringatan_buka_form(): void

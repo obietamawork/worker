@@ -14,12 +14,15 @@ use Carbon\CarbonImmutable;
 /**
  * Surat sekali klik dari baris lowongan (rancangan Plan 4 5.8): langsung diunduh hanya kalau tidak ada
  * peringatan sama sekali; selain itu form Buat Cover Letter dibuka dengan isian dari lowongan.
+ * Lowongan dengan kalimat perusahaan dari AI (Plan 5) selalu membuka form, supaya kalimat AI dilihat pemilik dulu.
  */
 final class QuickLetter
 {
     private const ENGLISH = '/\b(?:requirements|qualifications|responsibilities|experience|you will|we are)\b/iu';
 
     private const INDONESIAN = '/\b(?:persyaratan|kualifikasi|tanggung jawab|pengalaman|kami|anda)\b/iu';
+
+    public const AI_SENTENCE_REASON = 'Kalimat perusahaan dari AI sudah diisi. Periksa dulu, lalu unduh.';
 
     public function __construct(
         private CoverLetterBuilder $builder,
@@ -36,6 +39,19 @@ final class QuickLetter
         $indonesian = preg_match_all(self::INDONESIAN, $text);
 
         return $english > $indonesian && $english >= 2;
+    }
+
+    /** Kalimat perusahaan dari analisis AI yang berhasil, dalam bahasa format surat; null kalau tidak ada. */
+    public static function companySentence(Vacancy $v, LetterFormat $format): ?string
+    {
+        $analysis = $v->analysis;
+        if ($analysis === null || $analysis->status !== 'ok' || ! is_array($analysis->result)) {
+            return null;
+        }
+
+        $sentence = $analysis->result[$format === LetterFormat::English ? 'sentence_en' : 'sentence_id'] ?? null;
+
+        return is_string($sentence) && trim($sentence) !== '' ? trim($sentence) : null;
     }
 
     public function input(Vacancy $v, Profile $profile): ?CoverLetterInput
@@ -65,6 +81,9 @@ final class QuickLetter
         $input = $this->input($v, $profile);
         if ($input === null) {
             return ['download' => false, 'reason' => 'Perusahaan atau posisi belum terbaca.', 'draft' => null, 'pdf' => null];
+        }
+        if (self::companySentence($v, $input->format) !== null) {
+            return ['download' => false, 'reason' => self::AI_SENTENCE_REASON, 'draft' => null, 'pdf' => null];
         }
 
         $draft = $this->builder->build($input, $profile, $today);

@@ -49,7 +49,7 @@ class CoverLetterController extends Controller
     /**
      * Isian awal form dari ?lowongan={id} (aksi ✎ di baris lowongan) atau ?lamaran={id} (aksi ✎ di baris lamaran).
      *
-     * @return ?array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string, vacancyId: ?int}
+     * @return ?array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string, vacancyId: ?int, reason: ?string}
      */
     private function prefill(Request $request): ?array
     {
@@ -76,22 +76,27 @@ class CoverLetterController extends Controller
                     'adText' => null,
                     'format' => $application->letter_format ?? $application->plain_letter_format ?? LetterFormat::Indonesian->value,
                     'vacancyId' => null,
+                    'reason' => null,
                 ];
         }
 
         return null;
     }
 
-    /** @return array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string, vacancyId: int} */
+    /** @return array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string, vacancyId: int, reason: ?string} */
     private function fromVacancy(Vacancy $vacancy, ?string $company, ?string $position): array
     {
+        $format = QuickLetter::isEnglish($vacancy->ad_text) ? LetterFormat::English : LetterFormat::Indonesian;
+
         return [
             'company' => $company,
             'position' => $position,
             'source' => $vacancy->domain,
             'adText' => $vacancy->ad_text,
-            'format' => (QuickLetter::isEnglish($vacancy->ad_text) ? LetterFormat::English : LetterFormat::Indonesian)->value,
+            'format' => $format->value,
             'vacancyId' => $vacancy->id,
+            // Kalimat perusahaan dari analisis AI menjadi isian awal Alasan tertarik; pemilik melihatnya sebelum mengunduh.
+            'reason' => QuickLetter::companySentence($vacancy, $format),
         ];
     }
 

@@ -12,7 +12,8 @@ use App\Profile\Profile;
  */
 final class ProfileDigest
 {
-    public const MAX = 4000;
+    /** CV sungguhan pemilik ±7.800 karakter; 4.000 memotong Keahlian (temuan data sungguhan Plan 5). */
+    public const MAX = 8000;
 
     private const ANSWERS = ['Program studi', 'IPK', 'Tahun lulus'];
 

@@ -81,10 +81,26 @@ class ProfileDigestTest extends TestCase
         $this->assertNull((new ProfileDigest)->from(Profile::fromArray($data)));
     }
 
+    public function test_cv_panjang_sampai_keahlian_tetap_utuh(): void
+    {
+        // CV sungguhan pemilik ±7.800 karakter; bagian Keahlian ada di urutan terakhir dan penting untuk skor.
+        $data = $this->profile->toArray();
+        $filler = ['type' => 'bullets', 'items' => array_fill(0, 30, str_repeat('Membangun aplikasi web untuk klien kecil. ', 4))];
+        $data['cv']['id']['sections'] = [
+            ['title' => 'Pengalaman Kerja', 'blocks' => [$filler]],
+            ['title' => 'Keahlian', 'blocks' => [['type' => 'bullets', 'items' => ['Teknis: Laravel, React, Docker']]]],
+        ];
+
+        $text = (new ProfileDigest)->from(Profile::fromArray($data));
+
+        $this->assertGreaterThan(4000, mb_strlen($text));
+        $this->assertStringContainsString('Teknis: Laravel, React, Docker', $text);
+    }
+
     public function test_dipotong_sesuai_batas(): void
     {
         $data = $this->profile->toArray();
-        $data['cv']['id']['sections'][0]['blocks'] = [['type' => 'paragraph', 'lines' => [str_repeat('kata ', 2000)]]];
+        $data['cv']['id']['sections'][0]['blocks'] = [['type' => 'paragraph', 'lines' => [str_repeat('kata ', 4000)]]];
 
         $this->assertLessThanOrEqual(ProfileDigest::MAX, mb_strlen((new ProfileDigest)->from(Profile::fromArray($data))));
     }

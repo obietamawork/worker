@@ -198,6 +198,20 @@ class AnalysisValidatorTest extends TestCase
         $this->assertNull($this->clean(['kalimat_id' => str_repeat('kata ', 100)])['sentence_id']);
     }
 
+    public function test_fakta_perusahaan_terlalu_panjang_dibuang_beserta_kalimatnya(): void
+    {
+        $lead = 'PT Contoh, penyedia solusi perangkat lunak terkemuka, mencari Programmer untuk merancang, membangun, menguji, '
+            .'dan memelihara aplikasi perusahaan di seluruh siklus pengembangan bersama tim lintas fungsi di Semarang.';
+
+        $result = $this->clean(['fakta_perusahaan' => $lead], $lead.'
+'.self::AD);
+
+        $this->assertGreaterThan(200, mb_strlen($lead));
+        $this->assertNull($result['company_fact']);
+        $this->assertNull($result['sentence_id']);
+        $this->assertNull($result['sentence_en']);
+    }
+
     public function test_jawaban_tanpa_kunci_tidak_galat(): void
     {
         $result = (new AnalysisValidator)->clean([], self::AD);

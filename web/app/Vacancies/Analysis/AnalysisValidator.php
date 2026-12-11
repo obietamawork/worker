@@ -14,6 +14,9 @@ final class AnalysisValidator
 
     private const QUOTE_MAX = 300;
 
+    /** Kutipan perusahaan yang lebih panjang hampir selalu ikut memuat tugas posisi; lebih baik kosong daripada salah. */
+    private const COMPANY_FACT_MAX = 200;
+
     private const FLAGS_MAX = 5;
 
     private const FRESH = '/fresh\s*grad|lulusan\s+baru|tanpa\s+pengalaman|no\s+(?:prior\s+)?experience|tidak\s+(?:harus|wajib|perlu)\s+berpengalaman|\b0\s*(?:tahun|years?)\b/iu';
@@ -34,6 +37,9 @@ final class AnalysisValidator
         $this->adKey = $this->key($adText);
 
         $companyFact = $this->quote($raw['fakta_perusahaan'] ?? null);
+        if ($companyFact !== null && mb_strlen($companyFact) > self::COMPANY_FACT_MAX) {
+            $companyFact = null;
+        }
 
         return [
             'location' => $this->quote($raw['lokasi'] ?? null),

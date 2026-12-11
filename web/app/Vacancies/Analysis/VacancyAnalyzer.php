@@ -25,13 +25,15 @@ Aturan kutipan: lokasi, gaji, batas_waktu_kutipan, jurusan_diminta, fakta_perusa
 
 Angka (ipk_min, usia_maks, pengalaman_min_tahun, lulus_dari, lulus_sampai) hanya yang tertulis di iklan; kalau tidak disebut, null. pengalaman_min_tahun 0 hanya kalau iklan menyebut lulusan baru/fresh graduate diterima. Tahun lulus dengan satu batas saja: isi sisi yang disebut, sisi lain null.
 
+jurusan_diminta: kutipan yang menyebut program studi, jurusan, gelar, atau bidang pendidikan (mis. "S1 Informatika"). Keahlian, bahasa pemrograman, atau alat bukan jurusan. Null kalau iklan tidak menyebut jurusan.
+
 jurusan_cocok: "ya" kalau program studi pelamar termasuk yang diminta, "tidak" kalau jelas tidak termasuk, "ragu" kalau tidak yakin atau iklan tidak menyebut jurusan.
 
 tanda_penipuan: hanya hal yang mencurigakan bagi pencari kerja, misalnya diminta membayar biaya, wajib memesan travel/penginapan tertentu, gaji tidak wajar untuk posisi dan syaratnya, atau kontak yang tidak resmi. Kosongkan kalau tidak ada.
 
 kategori_peran dan skor 0-100: seberapa cocok pelamar untuk posisi ini. alasan_skor maksimal 2 kalimat dan hanya boleh merujuk fakta yang ada di profil pelamar.
 
-fakta_perusahaan: kutipan tentang PERUSAHAAN itu sendiri, misalnya produk, layanan, pelanggan, industri, skala, pencapaian, atau misinya; bukan tugas atau syarat posisi. Null kalau iklan tidak memuat fakta seperti itu.
+fakta_perusahaan: kutipan pendek (paling banyak 30 kata) tentang PERUSAHAAN itu sendiri, misalnya produk, layanan, pelanggan, industri, skala, pencapaian, atau misinya; bukan tugas atau syarat posisi. Kalau kalimatnya juga memuat tugas posisi, kutip hanya bagian tentang perusahaan. Null kalau iklan tidak memuat fakta seperti itu.
 
 kalimat_id dan kalimat_en: satu kalimat surat lamaran (orang pertama, maksimal 35 kata) yang menghubungkan fakta_perusahaan dengan satu pengalaman, proyek, atau teknologi nyata dari profil pelamar. Jangan mengulang tugas pekerjaan dari iklan, jangan memuji secara umum (mis. "perusahaan terkemuka"), jangan menyebut nama pelamar, dan jangan menambah fakta yang tidak ada di profil. Null kalau fakta_perusahaan null.
 TXT;

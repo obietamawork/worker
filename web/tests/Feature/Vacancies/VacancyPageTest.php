@@ -8,6 +8,7 @@ use App\Jobs\SearchWithAi;
 use App\Models\Application;
 use App\Models\ProfileSnapshot;
 use App\Models\Vacancy;
+use App\Models\VacancyAnalysis;
 use App\Models\VacancyRun;
 use App\Profile\ProfileImporter;
 use App\Settings\AiSettings;
@@ -52,6 +53,141 @@ class VacancyPageTest extends TestCase
             'read_status' => 'ok',
             'facts' => [],
         ], $attributes));
+    }
+
+    /** @param array<string, mixed> $result */
+    private function analysis(Vacancy $vacancy, array $result = [], string $status = 'ok', ?string $error = null): void
+    {
+        VacancyAnalysis::create([
+            'vacancy_id' => $vacancy->id,
+            'status' => $status,
+            'model' => 'google/gemini-2.5-flash-lite',
+            'cost' => 0.0002,
+            'error' => $error,
+            'result' => $status !== 'ok' ? null : array_merge([
+                'location' => null, 'salary' => null, 'deadline' => null, 'ipk_min' => null, 'age_max' => null,
+                'experience_min' => null, 'grad_years' => null, 'major' => ['verdict' => 'ragu', 'quote' => null, 'reason' => ''],
+                'scam' => [], 'role' => 'IT/AI', 'score' => 82, 'score_reason' => 'Berpengalaman PHP.',
+                'company_fact' => null, 'sentence_id' => null, 'sentence_en' => null,
+            ], $result),
+        ]);
+    }
+
+    public function test_fakta_ai_hanya_mengisi_yang_kosong(): void
+    {
+        $this->withProfile();
+        $vacancy = $this->vacancy(['location' => 'Solo', 'facts' => ['ipk_min' => 3.0]]);
+        $this->analysis($vacancy, ['location' => 'Semarang', 'salary' => 'Rp5.000.000', 'ipk_min' => 2.75, 'age_max' => 25, 'deadline' => '2026-12-16']);
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
+            ->where('vacancies.0.location', 'Solo')
+            ->where('vacancies.0.salary', 'Rp5.000.000')
+            ->where('vacancies.0.deadline', '2026-12-16')
+            ->where('vacancies.0.days_left', 5)
+            ->where('vacancies.0.ai_fields', ['salary', 'deadline', 'age_max'])
+            ->where('vacancies.0.checks.0.detail', 'Minimal 3,00 · IPK Anda 3,40')
+            ->where('vacancies.0.checks.1.key', 'usia'));
+
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p
+            ->where('vacancy.facts.ipk_min', 3)
+            ->where('vacancy.facts.age_max', 25));
+    }
+
+    public function test_batas_waktu_ai_lewat_menyembunyikan(): void
+    {
+        $vacancy = $this->vacancy();
+        $this->analysis($vacancy, ['deadline' => '2026-12-10']);
+
+        $this->get('/lowongan?tab=sembunyi')->assertInertia(fn (Assert $p) => $p
+            ->where('vacancies.0.id', $vacancy->id)
+            ->where('vacancies.0.hidden_reason', 'Batas waktu lewat')
+            ->where('counts.sembunyi', 1));
+    }
+
+    public function test_urutan_memakai_batas_waktu_ai(): void
+    {
+        $later = $this->vacancy(['deadline' => $this->today->addDays(10)]);
+        $fromAi = $this->vacancy();
+        $this->analysis($fromAi, ['deadline' => '2026-12-13']);
+        $open = $this->vacancy();
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
+            ->where('vacancies.0.id', $fromAi->id)
+            ->where('vacancies.1.id', $later->id)
+            ->where('vacancies.2.id', $open->id));
+    }
+
+    public function test_tanda_penipuan_aturan_dan_ai(): void
+    {
+        $vacancy = $this->vacancy(['ad_text' => 'Peserta wajib membayar biaya pelatihan Rp1.500.000. Gaji Rp50.000.000 per bulan untuk lulusan SMA.']);
+        $this->analysis($vacancy, ['scam' => [['flag' => 'Gaji tidak wajar', 'quote' => 'Gaji Rp50.000.000 per bulan untuk lulusan SMA.']]]);
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p->where('vacancies.0.scam', [
+            ['flag' => 'Diminta membayar biaya', 'quote' => 'Peserta wajib membayar biaya pelatihan Rp1.500.000.', 'source' => 'aturan'],
+            ['flag' => 'Gaji tidak wajar', 'quote' => 'Gaji Rp50.000.000 per bulan untuk lulusan SMA.', 'source' => 'ai'],
+        ]));
+    }
+
+    public function test_skor_dan_detail_analisis(): void
+    {
+        config(['services.openrouter.key' => '']);
+        $vacancy = $this->vacancy(['ad_text' => 'Iklan']);
+        $this->analysis($vacancy, [
+            'company_fact' => 'PT Contoh membangun sistem koperasi',
+            'sentence_id' => 'Kalimat ID.',
+            'sentence_en' => 'English sentence.',
+            'major' => ['verdict' => 'ya', 'quote' => 'S1 Informatika', 'reason' => 'Sesuai.'],
+        ]);
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
+            ->where('vacancies.0.score', ['role' => 'IT/AI', 'score' => 82])
+            ->where('vacancies.0.analysis', ['status' => 'ok', 'error' => null]));
+
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p
+            ->where('vacancy.analysis.status', 'ok')
+            ->where('vacancy.analysis.score_reason', 'Berpengalaman PHP.')
+            ->where('vacancy.analysis.company_fact', 'PT Contoh membangun sistem koperasi')
+            ->where('vacancy.analysis.sentence_id', 'Kalimat ID.')
+            ->where('vacancy.analysis.sentence_en', 'English sentence.')
+            ->where('vacancy.analysis.major_reason', 'Sesuai.')
+            ->where('vacancy.analysis.model', 'google/gemini-2.5-flash-lite')
+            ->where('vacancy.analysis.cost', 0.0002)
+            ->where('analysing', false)
+            ->where('ai', ['enabled' => false, 'key_present' => false]));
+    }
+
+    public function test_analisis_gagal_tampil(): void
+    {
+        $vacancy = $this->vacancy();
+        $this->analysis($vacancy, status: 'gagal', error: 'Analisis gagal (HTTP 500).');
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
+            ->where('vacancies.0.score', null)
+            ->where('vacancies.0.ai_fields', [])
+            ->where('vacancies.0.analysis', ['status' => 'gagal', 'error' => 'Analisis gagal (HTTP 500).']));
+    }
+
+    public function test_jurusan_ai_memindah_ke_tidak_memenuhi(): void
+    {
+        $this->withProfile();
+        $vacancy = $this->vacancy(['facts' => ['majors' => 'S1 Teknik Elektro']]);
+        $this->analysis($vacancy, ['major' => ['verdict' => 'tidak', 'quote' => 'S1 Teknik Elektro', 'reason' => 'Elektro.']]);
+
+        $this->get('/lowongan?tab=tidak')->assertInertia(fn (Assert $p) => $p
+            ->where('counts.tidak', 1)
+            ->where('vacancies.0.id', $vacancy->id)
+            ->where('vacancies.0.checks.0.result', 'tidak'));
+    }
+
+    public function test_detail_sedang_dianalisis(): void
+    {
+        $vacancy = $this->vacancy();
+        $run = VacancyRun::create(['kind' => 'analisis', 'status' => 'running']);
+
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', true));
+
+        $run->forceFill(['created_at' => now()->subMinutes(31)])->save();
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', false));
     }
 
     public function test_tab_layak_urut_batas_waktu(): void

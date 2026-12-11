@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 /**
  * Mencocokkan syarat yang terbaca dari iklan dengan fakta pemilik (rancangan Plan 4 5.3, tabel).
  * Hasil: memenuhi, tidak, atau cek (perlu dicek sendiri). Syarat yang tidak disebut iklan tidak ditampilkan.
+ * Jurusan memakai putusan AI (facts.major_ai, Plan 5) kecuali aturan sudah memastikan memenuhi.
  */
 final class RequirementChecker
 {
@@ -20,7 +21,7 @@ final class RequirementChecker
     public const CHECK = 'cek';
 
     /**
-     * @param  array<string, mixed>  $facts  hasil VacancyFacts::extract
+     * @param  array<string, mixed>  $facts  hasil VacancyFacts::extract, bisa ditambah major_ai {verdict, quote, reason}
      * @return list<array{key: string, label: string, result: string, detail: string}>
      */
     public function check(array $facts, OwnerFacts $owner, CarbonImmutable $today): array
@@ -61,12 +62,36 @@ final class RequirementChecker
                 : $this->result('tahun_lulus', 'Tahun lulus', $owner->graduationYear >= $from && $owner->graduationYear <= $to ? self::MEETS : self::FAILS, $range.' · Anda lulus '.$owner->graduationYear);
         }
 
-        if (is_string($facts['majors'] ?? null) && trim($facts['majors']) !== '') {
-            $snippet = trim($facts['majors']);
-            $results[] = $this->result('jurusan', 'Jurusan', preg_match(self::MAJOR_OK, $snippet) ? self::MEETS : self::CHECK, $snippet);
+        $major = $this->major($facts);
+        if ($major !== null) {
+            $results[] = $major;
         }
 
         return $results;
+    }
+
+    /** @return ?array{key: string, label: string, result: string, detail: string} */
+    private function major(array $facts): ?array
+    {
+        $snippet = is_string($facts['majors'] ?? null) && trim($facts['majors']) !== '' ? trim($facts['majors']) : null;
+        if ($snippet !== null && preg_match(self::MAJOR_OK, $snippet)) {
+            return $this->result('jurusan', 'Jurusan', self::MEETS, $snippet);
+        }
+
+        $ai = is_array($facts['major_ai'] ?? null) ? $facts['major_ai'] : null;
+        $quote = $ai !== null && is_string($ai['quote'] ?? null) && trim($ai['quote']) !== '' ? trim($ai['quote']) : $snippet;
+        if ($ai !== null && $quote !== null) {
+            $reason = trim((string) ($ai['reason'] ?? ''));
+            $result = match ($ai['verdict'] ?? null) {
+                'ya' => self::MEETS,
+                'tidak' => self::FAILS,
+                default => self::CHECK,
+            };
+
+            return $this->result('jurusan', 'Jurusan', $result, $quote.' · AI'.($reason !== '' ? ': '.$reason : ''));
+        }
+
+        return $snippet === null ? null : $this->result('jurusan', 'Jurusan', self::CHECK, $snippet);
     }
 
     /** @param list<array{result: string}> $results */

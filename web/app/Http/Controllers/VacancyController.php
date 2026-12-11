@@ -35,9 +35,8 @@ class VacancyController extends Controller
 
         $counts = array_fill_keys(self::TABS, 0);
         $rows = [];
-        $vacancies = Vacancy::with('application')
-            ->orderByRaw('deadline is null')
-            ->orderBy('deadline')
+        // Urutan akhir memakai batas waktu efektif (kolom ?? hasil AI), jadi diurutkan lagi di bawah.
+        $vacancies = Vacancy::with(['application', 'analysis'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
@@ -50,6 +49,9 @@ class VacancyController extends Controller
                 $rows[] = $row;
             }
         }
+
+        // usort stabil (PHP 8): yang batas waktunya sama tetap urut terbaru dulu.
+        usort($rows, fn (array $a, array $b) => [$a['deadline'] === null, $a['deadline']] <=> [$b['deadline'] === null, $b['deadline']]);
 
         $ai = AiSettings::load();
 
@@ -71,10 +73,17 @@ class VacancyController extends Controller
 
     public function show(Vacancy $vacancy): Response
     {
-        $vacancy->load('application');
+        $vacancy->load(['application', 'analysis']);
+        $ai = AiSettings::load();
 
         return Inertia::render('Vacancies/Show', [
             'vacancy' => $this->presenter->detail($vacancy, $this->owner(), $this->today()),
+            // Proses analisis yang masih berjalan (bukan yang macet): halaman memantau sampai selesai.
+            'analysing' => VacancyRun::where('kind', 'analisis')
+                ->whereIn('status', ['queued', 'running'])
+                ->where('created_at', '>=', now()->subMinutes(RunStarter::STALE_MINUTES))
+                ->exists(),
+            'ai' => ['enabled' => $ai->enabled, 'key_present' => AiSettings::keyPresent()],
         ]);
     }
 

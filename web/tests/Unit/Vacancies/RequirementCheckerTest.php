@@ -67,6 +67,46 @@ class RequirementCheckerTest extends TestCase
         $this->assertSame('Lulusan 2020 ke bawah · Anda lulus 2025', $down['detail']);
     }
 
+    public function test_jurusan_ai_tidak_memenuhi(): void
+    {
+        $check = $this->only(['majors' => 'S1 Teknik Elektro', 'major_ai' => ['verdict' => 'tidak', 'quote' => 'S1 Teknik Elektro', 'reason' => 'Iklan meminta Teknik Elektro.']]);
+
+        $this->assertSame(['key' => 'jurusan', 'label' => 'Jurusan', 'result' => 'tidak', 'detail' => 'S1 Teknik Elektro · AI: Iklan meminta Teknik Elektro.'], $check);
+    }
+
+    public function test_jurusan_ai_ya_dan_ragu(): void
+    {
+        $this->assertSame('memenuhi', $this->only(['majors' => 'S1 Teknik', 'major_ai' => ['verdict' => 'ya', 'quote' => 'S1 Teknik', 'reason' => 'Informatika termasuk teknik.']])['result']);
+
+        $ragu = $this->only(['majors' => 'S1 Teknik', 'major_ai' => ['verdict' => 'ragu', 'quote' => null, 'reason' => '']]);
+        $this->assertSame(['cek', 'S1 Teknik · AI'], [$ragu['result'], $ragu['detail']]);
+    }
+
+    public function test_jurusan_aturan_memenuhi_menang_atas_ai(): void
+    {
+        $check = $this->only(['majors' => 'S1 Informatika', 'major_ai' => ['verdict' => 'tidak', 'quote' => 'S1 Informatika', 'reason' => 'Keliru.']]);
+
+        $this->assertSame(['memenuhi', 'S1 Informatika'], [$check['result'], $check['detail']]);
+    }
+
+    public function test_jurusan_hanya_dari_ai(): void
+    {
+        $check = $this->only(['majors' => null, 'major_ai' => ['verdict' => 'tidak', 'quote' => 'Bachelor of Accounting', 'reason' => 'Akuntansi.']]);
+
+        $this->assertSame(['tidak', 'Bachelor of Accounting · AI: Akuntansi.'], [$check['result'], $check['detail']]);
+    }
+
+    public function test_jurusan_ai_ragu_tanpa_kutipan_tidak_tampil(): void
+    {
+        $results = (new RequirementChecker)->check(
+            ['major_ai' => ['verdict' => 'ragu', 'quote' => null, 'reason' => 'Iklan tidak menyebut jurusan.']],
+            $this->owner(),
+            CarbonImmutable::parse('2026-12-11'),
+        );
+
+        $this->assertSame([], $results);
+    }
+
     public function test_jurusan_tidak_pernah_tidak_memenuhi(): void
     {
         $ok = $this->only(['majors' => 'S1 Teknik Informatika atau Sistem Informasi']);

@@ -128,6 +128,16 @@ class VacancyPageTest extends TestCase
         ]));
     }
 
+    public function test_tanda_ai_dengan_kutipan_sama_tidak_dobel(): void
+    {
+        $vacancy = $this->vacancy(['ad_text' => 'Peserta wajib membayar biaya pelatihan Rp1.500.000.']);
+        $this->analysis($vacancy, ['scam' => [['flag' => 'Biaya pelatihan dibebankan ke pelamar', 'quote' => 'peserta wajib membayar biaya pelatihan Rp1.500.000']]]);
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
+            ->has('vacancies.0.scam', 1)
+            ->where('vacancies.0.scam.0.source', 'aturan'));
+    }
+
     public function test_skor_dan_detail_analisis(): void
     {
         config(['services.openrouter.key' => '']);

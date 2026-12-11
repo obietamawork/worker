@@ -139,16 +139,24 @@ final class VacancyPresenter
     private function scam(Vacancy $v, ?array $ai): array
     {
         $flags = [];
+        $ruleQuotes = [];
         foreach ($this->scamRules->flags($v->ad_text) as $flag) {
             $flags[] = $flag + ['source' => 'aturan'];
+            $ruleQuotes[] = $this->quoteKey($flag['quote']);
         }
         foreach (is_array($ai['scam'] ?? null) ? $ai['scam'] : [] as $flag) {
-            if (is_string($flag['flag'] ?? null) && is_string($flag['quote'] ?? null)) {
+            // Kalimat yang sudah ditandai aturan tidak ditampilkan dua kali.
+            if (is_string($flag['flag'] ?? null) && is_string($flag['quote'] ?? null) && ! in_array($this->quoteKey($flag['quote']), $ruleQuotes, true)) {
                 $flags[] = ['flag' => $flag['flag'], 'quote' => $flag['quote'], 'source' => 'ai'];
             }
         }
 
         return $flags;
+    }
+
+    private function quoteKey(string $quote): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $quote) ?? '', " .,;:\"'“”"));
     }
 
     /** @return ?array<string, mixed> */

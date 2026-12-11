@@ -8,6 +8,11 @@ export type Check = { key: string; label: string; result: CheckResult; detail: s
 
 export type VacancyTab = 'layak' | 'tidak' | 'sembunyi';
 
+export type ScamFlag = { flag: string; quote: string; source: 'aturan' | 'ai' | string };
+
+/** Nama nilai yang diisi analisis AI karena aturan gratis tidak menemukannya. */
+export type AiField = 'location' | 'salary' | 'deadline' | 'ipk_min' | 'age_max' | 'experience_min' | 'grad_years';
+
 export type VacancyRow = {
     id: number;
     url: string;
@@ -26,6 +31,10 @@ export type VacancyRow = {
     failed: boolean;
     bond: string | null;
     diploma_hold: string | null;
+    scam: ScamFlag[];
+    score: { role: string; score: number } | null;
+    ai_fields: AiField[];
+    analysis: { status: 'ok' | 'gagal' | string; error: string | null } | null;
     hidden_reason: string | null;
     application: { id: number; status: StatusValue; status_label: string } | null;
 };
@@ -42,7 +51,21 @@ export type VacancyFactsData = {
     deadline?: string | null;
 };
 
-export type VacancyDetail = VacancyRow & {
+export type AnalysisDetail = {
+    status: 'ok' | 'gagal' | string;
+    error: string | null;
+    model: string;
+    cost: number;
+    created_at: string | null;
+    score_reason: string | null;
+    company_fact: string | null;
+    sentence_id: string | null;
+    sentence_en: string | null;
+    major_reason: string | null;
+};
+
+export type VacancyDetail = Omit<VacancyRow, 'analysis'> & {
+    analysis: AnalysisDetail | null;
     ad_text: string | null;
     snippet: string | null;
     facts: VacancyFactsData | null;
@@ -51,7 +74,28 @@ export type VacancyDetail = VacancyRow & {
     created_at: string | null;
 };
 
-export type RunKind = 'pantauan' | 'ai';
+export type RunKind = 'pantauan' | 'ai' | 'analisis';
+
+export type AiStatus = { enabled: boolean; key_present: boolean };
+
+/** Alasan tombol AI nonaktif, atau undefined kalau siap. */
+export function aiHint(ai: AiStatus): string | undefined {
+    if (!ai.enabled) return 'Nyalakan mode AI di Pengaturan dulu.';
+    if (!ai.key_present) return 'Isi OPENROUTER_API_KEY di web/.env dulu.';
+
+    return undefined;
+}
+
+/** Akhiran " (AI)" untuk nilai yang diisi analisis AI. */
+export const aiMark = (field: AiField, fields: AiField[]) => (fields.includes(field) ? ' (AI)' : '');
+
+/** Rentang tahun lulus; 9999/1900 adalah batas terbuka dari server. */
+export function gradYearsText([from, to]: [number, number]): string {
+    if (to >= 9999) return `${from} ke atas`;
+    if (from <= 1900) return `${to} ke bawah`;
+
+    return from === to ? `${from}` : `${from}-${to}`;
+}
 
 export type Run = {
     id: number;

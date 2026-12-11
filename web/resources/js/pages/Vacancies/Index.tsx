@@ -4,6 +4,8 @@ import { badgeBase, statusBadgeClass } from '../../applications';
 import { csrfToken, downloadPdf } from '../../csrf';
 import AppLayout from '../../layouts/AppLayout';
 import {
+    aiHint,
+    aiMark,
     checkChip,
     sourceLabel,
     STUCK_MESSAGE,
@@ -22,6 +24,7 @@ type Props = {
     runs: Record<RunKind, Run | null>;
     ai: { enabled: boolean; key_present: boolean; estimate: string };
     cost: { today: number; month: number };
+    analysis: { pending: number; estimate: string };
 };
 
 const TABS: { value: VacancyTab; label: string }[] = [
@@ -30,7 +33,7 @@ const TABS: { value: VacancyTab; label: string }[] = [
     { value: 'sembunyi', label: 'Disembunyikan' },
 ];
 
-const RUN_LABEL: Record<RunKind, string> = { pantauan: 'Cek pantauan', ai: 'Cari dengan AI' };
+const RUN_LABEL: Record<RunKind, string> = { pantauan: 'Cek pantauan', ai: 'Cari dengan AI', analisis: 'Analisis AI' };
 
 type Suggestion = { domain: string; url: string };
 
@@ -135,19 +138,39 @@ function VacancyCard({ v, tab }: { v: VacancyRow; tab: VacancyTab }) {
                         {heading.text}
                     </Link>
                     {heading.incomplete && <p className="text-xs text-amber-800">Perusahaan/posisi belum terbaca.</p>}
-                    {v.location && <p className="text-sm text-slate-600">{v.location}</p>}
+                    {v.location && (
+                        <p className="text-sm text-slate-600">
+                            {v.location}
+                            {aiMark('location', v.ai_fields)}
+                        </p>
+                    )}
 
-                    <p className="mt-1 text-sm text-slate-700">{v.salary ?? 'Gaji tidak dicantumkan'}</p>
+                    <p className="mt-1 text-sm text-slate-700">
+                        {v.salary ? `${v.salary}${aiMark('salary', v.ai_fields)}` : 'Gaji tidak dicantumkan'}
+                    </p>
 
-                    {v.checks.length > 0 && (
+                    {(v.checks.length > 0 || v.score) && (
                         <div className="mt-2 flex flex-wrap gap-1">
                             {v.checks.map((c) => (
                                 <span key={c.key} title={c.detail} className={`${badgeBase} ${checkChip[c.result].className}`}>
                                     {checkChip[c.result].icon} {c.label}
                                 </span>
                             ))}
+                            {v.score && (
+                                <span title="Skor kecocokan dari analisis AI" className={`${badgeBase} bg-violet-100 text-violet-800`}>
+                                    Skor: {v.score.role} {v.score.score}
+                                </span>
+                            )}
                         </div>
                     )}
+
+                    {v.scam.map((s) => (
+                        <p key={`${s.source}-${s.flag}`} title={s.quote} className="mt-2 text-sm font-medium text-red-700">
+                            ⚠ Tanda penipuan: {s.flag}
+                            {s.source === 'ai' ? ' (AI)' : ''}
+                        </p>
+                    ))}
+                    {v.analysis?.status === 'gagal' && <p className="mt-1 text-xs text-slate-500">Analisis AI gagal: {v.analysis.error}</p>}
 
                     {v.bond && <p className="mt-2 text-sm text-red-700">⚠ Ikatan dinas: {v.bond}</p>}
                     {v.diploma_hold && <p className="mt-1 text-sm text-red-700">⚠ Penahanan ijazah: {v.diploma_hold}</p>}
@@ -204,9 +227,9 @@ function VacancyCard({ v, tab }: { v: VacancyRow; tab: VacancyTab }) {
     );
 }
 
-export default function Index({ tab, vacancies, counts, profileReady, runs, ai, cost }: Props) {
-    const running = isActive(runs.pantauan) || isActive(runs.ai);
-    const { start, stop } = usePoll(3000, { only: ['runs', 'vacancies', 'counts', 'cost'] }, { autoStart: false });
+export default function Index({ tab, vacancies, counts, profileReady, runs, ai, cost, analysis }: Props) {
+    const running = isActive(runs.pantauan) || isActive(runs.ai) || isActive(runs.analisis);
+    const { start, stop } = usePoll(3000, { only: ['runs', 'vacancies', 'counts', 'cost', 'analysis'] }, { autoStart: false });
 
     useEffect(() => {
         if (running) start();
@@ -215,7 +238,8 @@ export default function Index({ tab, vacancies, counts, profileReady, runs, ai, 
 
     const suggestions = isActive(runs.ai) ? [] : ((runs.ai?.summary?.suggestions as Suggestion[] | undefined) ?? []);
     const aiReady = ai.enabled && ai.key_present;
-    const aiHint = !ai.enabled ? 'Nyalakan mode AI di Pengaturan dulu.' : !ai.key_present ? 'Isi OPENROUTER_API_KEY di web/.env dulu.' : undefined;
+    const hint = aiHint(ai);
+    const analysisHint = hint ?? (analysis.pending === 0 ? 'Semua lowongan yang terlihat dan terbaca sudah dianalisis.' : undefined);
 
     const visitTab = (value: VacancyTab) =>
         router.get('/lowongan', value === 'layak' ? {} : { tab: value }, { preserveState: true, preserveScroll: true, replace: true });
@@ -237,11 +261,20 @@ export default function Index({ tab, vacancies, counts, profileReady, runs, ai, 
                     <button
                         type="button"
                         disabled={!aiReady || isActive(runs.ai)}
-                        title={aiHint}
+                        title={hint}
                         onClick={() => router.post('/lowongan/cari-ai', {}, { preserveScroll: true })}
                         className="rounded-md border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Cari dengan AI ({ai.estimate})
+                    </button>
+                    <button
+                        type="button"
+                        disabled={!aiReady || analysis.pending === 0 || isActive(runs.analisis)}
+                        title={analysisHint}
+                        onClick={() => router.post('/lowongan/analisis', {}, { preserveScroll: true })}
+                        className="rounded-md border border-violet-300 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Analisis AI ({analysis.pending} lowongan, {analysis.estimate})
                     </button>
                 </div>
             </div>
@@ -249,12 +282,13 @@ export default function Index({ tab, vacancies, counts, profileReady, runs, ai, 
             <p className="mt-2 text-xs text-slate-500">
                 Biaya AI hari ini {usd(cost.today)} · bulan ini {usd(cost.month)}
             </p>
-            {!aiReady && aiHint && <p className="mt-1 text-xs text-slate-500">{aiHint}</p>}
+            {!aiReady && hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
 
-            {(runs.pantauan || runs.ai) && (
+            {(runs.pantauan || runs.ai || runs.analisis) && (
                 <div className="mt-3 space-y-1 rounded-md border border-slate-200 bg-white px-4 py-3">
                     <RunLine kind="pantauan" run={runs.pantauan} />
                     <RunLine kind="ai" run={runs.ai} />
+                    <RunLine kind="analisis" run={runs.analisis} />
                     {suggestions.length > 0 && (
                         <p className="flex flex-wrap items-center gap-2 pt-1 text-sm text-slate-600">
                             <span>Pantau gratis untuk berikutnya:</span>

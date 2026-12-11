@@ -1,32 +1,115 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
+import { useEffect, type FormEvent } from 'react';
 import { badgeBase, formatDate, inputClass, statusBadgeClass } from '../../applications';
 import Field from '../../components/Field';
 import AppLayout from '../../layouts/AppLayout';
-import { checkChip, sourceLabel, vacancyHeading, type VacancyDetail } from '../../vacancies';
+import {
+    aiHint,
+    aiMark,
+    checkChip,
+    gradYearsText,
+    sourceLabel,
+    vacancyHeading,
+    type AiField,
+    type AiStatus,
+    type VacancyDetail,
+} from '../../vacancies';
 
-type Props = { vacancy: VacancyDetail };
+type Props = { vacancy: VacancyDetail; analysing: boolean; ai: AiStatus };
 
 function factRows(v: VacancyDetail): [string, string][] {
     const f = v.facts ?? {};
+    const mark = (field: AiField, value: string | null) => (value ? value + aiMark(field, v.ai_fields) : null);
+    const experience = f.experience_min != null ? (f.experience_min === 0 ? 'Lulusan baru diterima' : `${f.experience_min} tahun`) : null;
     const rows: [string, string | null][] = [
-        ['Lokasi', v.location],
+        ['Lokasi', mark('location', v.location)],
         ['Jenis pekerjaan', v.employment_type],
-        ['Gaji', v.salary ?? 'Tidak dicantumkan'],
-        ['Batas waktu', v.deadline ? formatDate(v.deadline) : null],
+        ['Gaji', mark('salary', v.salary) ?? 'Tidak dicantumkan'],
+        ['Batas waktu', mark('deadline', v.deadline ? formatDate(v.deadline) : null)],
         ['Diunggah', v.posted_on ? formatDate(v.posted_on) : null],
-        ['IPK minimal', f.ipk_min != null ? f.ipk_min.toFixed(2).replace('.', ',') : null],
-        ['Usia maksimal', f.age_max != null ? `${f.age_max} tahun` : null],
-        ['Pengalaman minimal', f.experience_min != null ? (f.experience_min === 0 ? 'Lulusan baru diterima' : `${f.experience_min} tahun`) : null],
-        ['Tahun lulus', f.grad_years ? (f.grad_years[0] === f.grad_years[1] ? `${f.grad_years[0]}` : `${f.grad_years[0]}-${f.grad_years[1]}`) : null],
+        ['IPK minimal', mark('ipk_min', f.ipk_min != null ? f.ipk_min.toFixed(2).replace('.', ',') : null)],
+        ['Usia maksimal', mark('age_max', f.age_max != null ? `${f.age_max} tahun` : null)],
+        ['Pengalaman minimal', mark('experience_min', experience)],
+        ['Tahun lulus', mark('grad_years', f.grad_years ? gradYearsText(f.grad_years) : null)],
         ['Jurusan', f.majors ?? null],
     ];
 
     return rows.filter((row): row is [string, string] => row[1] !== null && row[1] !== '');
 }
 
-export default function Show({ vacancy }: Props) {
+/** Bagian Analisis AI di Detail: hasil, galat, atau tombol untuk menjalankannya (rancangan Plan 5 4.5). */
+function AnalysisPanel({ vacancy, analysing, ai }: Props) {
+    const a = vacancy.analysis;
+    const hint = aiHint(ai) ?? (vacancy.ad_text ? undefined : 'Isi iklan belum terbaca, jadi tidak bisa dianalisis.');
+    const label = a === null ? 'Analisis AI' : a.status === 'gagal' ? 'Coba lagi' : 'Analisis ulang';
+
+    return (
+        <section className="space-y-3 rounded-lg border border-violet-200 bg-white p-4">
+            <h2 className="font-semibold">Analisis AI</h2>
+
+            {analysing ? (
+                <p className="text-sm text-sky-800">Sedang dianalisis…</p>
+            ) : a === null ? (
+                <p className="text-sm text-slate-600">
+                    Belum dianalisis. Satu panggilan AI (±US$0,0003) melengkapi fakta, menilai jurusan, mencari tanda penipuan, memberi skor, dan menulis
+                    kalimat perusahaan.
+                </p>
+            ) : a.status === 'gagal' ? (
+                <p className="text-sm text-red-700">Gagal: {a.error}</p>
+            ) : (
+                <div className="space-y-3 text-sm">
+                    {vacancy.score && (
+                        <div>
+                            <span className={`${badgeBase} bg-violet-100 text-violet-800`}>
+                                Skor: {vacancy.score.role} {vacancy.score.score}
+                            </span>
+                            {a.score_reason && <p className="mt-1 text-slate-700">{a.score_reason}</p>}
+                        </div>
+                    )}
+                    {a.company_fact ? (
+                        <div>
+                            <p className="text-xs text-slate-500">Fakta perusahaan dari iklan</p>
+                            <p className="text-slate-800">“{a.company_fact}”</p>
+                        </div>
+                    ) : (
+                        <p className="text-xs text-slate-500">Iklan tidak memuat fakta perusahaan yang bisa dikutip, jadi tidak ada kalimat perusahaan.</p>
+                    )}
+                    {(a.sentence_id || a.sentence_en) && (
+                        <div className="space-y-1">
+                            <p className="text-xs text-slate-500">Kalimat perusahaan untuk surat (periksa sebelum dipakai)</p>
+                            {a.sentence_id && <p className="text-slate-800">ID: {a.sentence_id}</p>}
+                            {a.sentence_en && <p className="text-slate-800">EN: {a.sentence_en}</p>}
+                        </div>
+                    )}
+                    <p className="text-xs text-slate-500">
+                        {a.model} · US${a.cost.toFixed(4)}
+                        {a.created_at ? ` · ${formatDate(a.created_at)}` : ''}
+                    </p>
+                </div>
+            )}
+
+            <button
+                type="button"
+                disabled={hint !== undefined || analysing}
+                title={hint}
+                onClick={() => router.post(`/lowongan/${vacancy.id}/analisis`, {}, { preserveScroll: true })}
+                className="rounded-md border border-violet-300 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                {label}
+            </button>
+            {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        </section>
+    );
+}
+
+export default function Show({ vacancy, analysing, ai }: Props) {
     const heading = vacancyHeading(vacancy);
+    const { start, stop } = usePoll(3000, { only: ['vacancy', 'analysing'] }, { autoStart: false });
+
+    useEffect(() => {
+        if (analysing) start();
+        else stop();
+    }, [analysing, start, stop]);
     const form = useForm({ company: vacancy.company ?? '', position: vacancy.position ?? vacancy.title ?? '' });
 
     const submit = (e: FormEvent) => {
@@ -88,8 +171,16 @@ export default function Show({ vacancy }: Props) {
                         </section>
                     )}
 
-                    {(vacancy.bond || vacancy.diploma_hold) && (
+                    {(vacancy.bond || vacancy.diploma_hold || vacancy.scam.length > 0) && (
                         <section className="space-y-1">
+                            {vacancy.scam.map((s) => (
+                                <p key={`${s.source}-${s.flag}`} className="text-sm text-red-700">
+                                    <span className="font-semibold">
+                                        ⚠ Tanda penipuan{s.source === 'ai' ? ' (AI)' : ''}: {s.flag}
+                                    </span>{' '}
+                                    — “{s.quote}”
+                                </p>
+                            ))}
                             {vacancy.bond && <p className="text-sm text-red-700">⚠ Ikatan dinas: {vacancy.bond}</p>}
                             {vacancy.diploma_hold && <p className="text-sm text-red-700">⚠ Penahanan ijazah: {vacancy.diploma_hold}</p>}
                         </section>
@@ -115,6 +206,8 @@ export default function Show({ vacancy }: Props) {
                 </div>
 
                 <aside className="space-y-6">
+                    <AnalysisPanel vacancy={vacancy} analysing={analysing} ai={ai} />
+
                     <section className="rounded-lg border border-slate-200 bg-white p-4">
                         <h2 className="font-semibold">Fakta lowongan</h2>
                         <dl className="mt-2 space-y-2 text-sm">

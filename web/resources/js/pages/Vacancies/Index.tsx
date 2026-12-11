@@ -164,8 +164,8 @@ function VacancyCard({ v, tab }: { v: VacancyRow; tab: VacancyTab }) {
                         </div>
                     )}
 
-                    {v.scam.map((s) => (
-                        <p key={`${s.source}-${s.flag}`} title={s.quote} className="mt-2 text-sm font-medium text-red-700">
+                    {v.scam.map((s, i) => (
+                        <p key={`${s.source}-${i}`} title={s.quote} className="mt-2 text-sm font-medium text-red-700">
                             ⚠ Tanda penipuan: {s.flag}
                             {s.source === 'ai' ? ' (AI)' : ''}
                         </p>

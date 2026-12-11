@@ -20,11 +20,14 @@ final class ProfileDigest
     private const ALLOWED_SECTION = '/profil|summary|pendidikan|education|pengalaman|experience|proyek|project|sertifikasi|certification|keahlian|skill'
         .'|organisasi|organization|pengabdian|community|prestasi|penghargaan|award|achievement|pelatihan|training|publikasi|publication/iu';
 
+    /** Judul yang menandai data pribadi selalu ditolak, walau memuat kata izin seperti "profil". */
+    private const DENIED_SECTION = '/pribadi|personal|biodata|kontak|contact|data\s+diri/iu';
+
     private const SCRUB = [
         '/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u',
         '#\b(?:https?://|www\.)\S+#iu',
-        // Telepon: +62…, (0271) 123456, 0812-…; rentang tahun seperti "2020 - 2024" tidak tersentuh.
-        '/(?:\+62|\(0\d{2,4}\)|(?<![\w])0\d)[\d\s().-]{5,}\d/u',
+        // Telepon: +62…, (0271) 123456, 0271 123456, 0812-…; tanggal seperti "05 2020 - 06 2024" tidak tersentuh.
+        '/(?:\+62|\(0\d{2,4}\)|(?<![\w])0\d{2,3})[\d\s().-]{4,}\d/u',
         '/\b\d{16}\b/u',
     ];
 
@@ -47,7 +50,7 @@ final class ProfileDigest
             $cv = $profile->cv(CvLanguage::Indonesian);
             foreach ($cv['sections'] ?? [] as $section) {
                 $title = trim((string) ($section['title'] ?? ''));
-                if ($title === '' || ! preg_match(self::ALLOWED_SECTION, $title)) {
+                if ($title === '' || ! preg_match(self::ALLOWED_SECTION, $title) || preg_match(self::DENIED_SECTION, $title)) {
                     continue;
                 }
                 $body = $this->blocks($section['blocks'] ?? []);

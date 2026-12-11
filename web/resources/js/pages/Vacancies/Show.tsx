@@ -179,8 +179,8 @@ export default function Show({ vacancy, analysing, ai, analysis_run }: Props) {
 
                     {(vacancy.bond || vacancy.diploma_hold || vacancy.scam.length > 0) && (
                         <section className="space-y-1">
-                            {vacancy.scam.map((s) => (
-                                <p key={`${s.source}-${s.flag}`} className="text-sm text-red-700">
+                            {vacancy.scam.map((s, i) => (
+                                <p key={`${s.source}-${i}`} className="text-sm text-red-700">
                                     <span className="font-semibold">
                                         ⚠ Tanda penipuan{s.source === 'ai' ? ' (AI)' : ''}: {s.flag}
                                     </span>{' '}

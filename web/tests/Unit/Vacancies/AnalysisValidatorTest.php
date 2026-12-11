@@ -80,7 +80,7 @@ class AnalysisValidatorTest extends TestCase
     {
         $result = $this->clean(['lokasi' => '"semarang"', 'gaji' => "Gaji  Rp5.000.000\nper bulan."]);
 
-        $this->assertSame('semarang', $result['location']);
+        $this->assertSame('Semarang', $result['location']);
         $this->assertSame('Gaji Rp5.000.000 per bulan', $result['salary']);
     }
 
@@ -176,13 +176,22 @@ class AnalysisValidatorTest extends TestCase
 
     public function test_tanda_penipuan_perlu_kutipan_dan_maksimal_lima(): void
     {
-        $flags = array_fill(0, 7, ['tanda' => 'Biaya pelatihan', 'kutipan' => 'wajib membayar biaya pelatihan']);
-        array_unshift($flags, ['tanda' => 'Gaji terlalu tinggi', 'kutipan' => 'Gaji Rp50.000.000 per bulan'], ['tanda' => '', 'kutipan' => 'Lokasi: Semarang'], 'bukan objek');
+        $quotes = ['Semarang', 'Gaji Rp5.000.000 per bulan', 'S1 Teknik Elektro', 'IPK minimal 3,00', 'usia maksimal 25 tahun', 'pengalaman minimal 1 tahun'];
+        $flags = array_map(fn ($quote) => ['tanda' => 'Mencurigakan', 'kutipan' => $quote], $quotes);
+        array_unshift(
+            $flags,
+            ['tanda' => 'Biaya pelatihan', 'kutipan' => 'wajib membayar biaya pelatihan'],
+            ['tanda' => 'Biaya lagi', 'kutipan' => 'Wajib membayar biaya pelatihan.'],
+            ['tanda' => 'Gaji terlalu tinggi', 'kutipan' => 'Gaji Rp50.000.000 per bulan'],
+            ['tanda' => '', 'kutipan' => 'Lokasi: Semarang'],
+            'bukan objek',
+        );
 
         $scam = $this->clean(['tanda_penipuan' => $flags])['scam'];
 
         $this->assertCount(5, $scam);
         $this->assertSame(['flag' => 'Biaya pelatihan', 'quote' => 'wajib membayar biaya pelatihan'], $scam[0]);
+        $this->assertSame('Semarang', $scam[1]['quote']);
     }
 
     public function test_kalimat_dengan_isian_atau_url_dibuang(): void
@@ -270,5 +279,18 @@ class AnalysisValidatorTest extends TestCase
 
         $this->assertSame('ragu', $skills['major']['verdict']);
         $this->assertSame('tidak', $this->clean()['major']['verdict']);
+    }
+
+    public function test_kalimat_dengan_kurung_siku_dibuang(): void
+    {
+        $this->assertNull($this->clean(['kalimat_id' => 'Saya [nama] tertarik bergabung dengan PT Contoh.'])['sentence_id']);
+    }
+
+    public function test_alasan_panjang_dipotong_di_batas_kata(): void
+    {
+        $reason = $this->clean(['alasan_skor' => str_repeat('kata ', 80)])['score_reason'];
+
+        $this->assertLessThanOrEqual(300, mb_strlen($reason));
+        $this->assertStringEndsWith('kata…', $reason);
     }
 }

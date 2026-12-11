@@ -42,6 +42,8 @@ final class AnalysisRunner
             ->whereRaw("trim(ad_text, ' '||char(9)||char(10)||char(13)) != ''")
             ->where(fn ($q) => $q->whereDoesntHave('analysis')
                 ->orWhereHas('analysis', fn ($a) => $a->where('status', 'gagal')->where('cost', '<=', 0)))
+            // Lowongan yang belum pernah dianalisis didahulukan; coba ulang kegagalan gratis menunggu di belakang.
+            ->orderByRaw('exists (select 1 from vacancy_analyses where vacancy_analyses.vacancy_id = vacancies.id)')
             ->orderByRaw('deadline is null')
             ->orderBy('deadline')
             ->orderByDesc('created_at')

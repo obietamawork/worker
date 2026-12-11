@@ -28,11 +28,13 @@ final class AnalysisValidator
     private const EDUCATION = '/\b(?:S-?[123]|D-?[34]|sarjana|diploma|bachelor|master|degree|jurusan|program\s+studi|prodi|pendidikan|lulusan|graduate|major|fakultas|fields?|bidang'
         .'|teknik|informatika|ilmu|science|engineering|ekonomi|akuntansi|manajemen|hukum|psikologi|komunikasi|statistika|matematika|farmasi|keperawatan|sastra|desain)\b/iu';
 
-    private const SENTENCE_REJECT = '/[{}]|https?:\/\/|www\./iu';
+    private const SENTENCE_REJECT = '/[{}\[\]]|https?:\/\/|www\./iu';
 
     private string $ad = '';
 
     private string $adKey = '';
+
+    private string $adCollapsed = '';
 
     private ?string $since = null;
 
@@ -44,7 +46,8 @@ final class AnalysisValidator
     public function clean(array $raw, string $adText, ?string $since = null): array
     {
         $this->ad = $adText;
-        $this->adKey = $this->key($adText);
+        $this->adCollapsed = $this->collapse($adText);
+        $this->adKey = mb_strtolower($this->adCollapsed);
         $this->since = $since;
 
         $companyFact = $this->quote($raw['fakta_perusahaan'] ?? null);
@@ -64,14 +67,14 @@ final class AnalysisValidator
             'scam' => $this->scam($raw['tanda_penipuan'] ?? null),
             'role' => in_array($raw['kategori_peran'] ?? null, AnalysisSchema::ROLES, true) ? $raw['kategori_peran'] : 'Lainnya',
             'score' => is_numeric($raw['skor'] ?? null) ? max(0, min(100, (int) round((float) $raw['skor']))) : null,
-            'score_reason' => $this->text($raw['alasan_skor'] ?? null, 300),
+            'score_reason' => $this->clip($raw['alasan_skor'] ?? null, 300),
             'company_fact' => $companyFact,
             'sentence_id' => $companyFact === null ? null : $this->sentence($raw['kalimat_id'] ?? null),
             'sentence_en' => $companyFact === null ? null : $this->sentence($raw['kalimat_en'] ?? null),
         ];
     }
 
-    /** Kutipan yang benar-benar ada di iklan (spasi dan huruf besar/kecil diabaikan), atau null. */
+    /** Kutipan yang benar-benar ada di iklan (spasi dan huruf besar/kecil diabaikan) dalam tulisan iklan itu sendiri, atau null. */
     private function quote(mixed $value): ?string
     {
         if (! is_string($value)) {
@@ -80,8 +83,12 @@ final class AnalysisValidator
 
         $collapsed = $this->collapse($value);
         foreach (array_unique([$collapsed, trim($collapsed, " \"'“”‘’.,;:")]) as $candidate) {
-            if (mb_strlen($candidate) >= self::QUOTE_MIN && str_contains($this->adKey, mb_strtolower($candidate))) {
-                return mb_substr($candidate, 0, self::QUOTE_MAX);
+            $at = mb_strlen($candidate) >= self::QUOTE_MIN ? mb_strpos($this->adKey, mb_strtolower($candidate)) : false;
+            if ($at !== false) {
+                // Huruf kecil bisa mengubah panjang untuk segelintir huruf; saat itu kutipan AI dipakai apa adanya.
+                $own = mb_strlen($this->adKey) === mb_strlen($this->adCollapsed) ? mb_substr($this->adCollapsed, $at, mb_strlen($candidate)) : $candidate;
+
+                return mb_substr($own, 0, self::QUOTE_MAX);
             }
         }
 
@@ -201,7 +208,7 @@ final class AnalysisValidator
             // "Tidak memenuhi" memindah lowongan ke tab lain, jadi harus bisa ditunjukkan di iklan dengan kutipan tentang pendidikan.
             'verdict' => $verdict === 'tidak' && ($quote === null || ! preg_match(self::EDUCATION, $quote)) ? 'ragu' : $verdict,
             'quote' => $quote,
-            'reason' => $this->text($raw['jurusan_alasan'] ?? null, 200),
+            'reason' => $this->clip($raw['jurusan_alasan'] ?? null, 200),
         ];
     }
 
@@ -212,15 +219,16 @@ final class AnalysisValidator
         foreach (is_array($items) ? $items : [] as $item) {
             $flag = is_array($item) ? $this->text($item['tanda'] ?? null, 120) : '';
             $quote = is_array($item) ? $this->quote($item['kutipan'] ?? null) : null;
-            if ($flag !== '' && $quote !== null) {
-                $flags[] = ['flag' => $flag, 'quote' => $quote];
+            // Kalimat yang sama ditandai dua kali hanya tampil sekali.
+            if ($flag !== '' && $quote !== null && ! isset($flags[mb_strtolower($quote)])) {
+                $flags[mb_strtolower($quote)] = ['flag' => $flag, 'quote' => $quote];
             }
             if (count($flags) >= self::FLAGS_MAX) {
                 break;
             }
         }
 
-        return $flags;
+        return array_values($flags);
     }
 
     private function sentence(mixed $value): ?string
@@ -250,6 +258,19 @@ final class AnalysisValidator
         return preg_match('/(?<![\d.,])'.preg_quote($number, '/').'(?!\d)/u', $this->ad) === 1;
     }
 
+    /** Seperti text(), tetapi teks yang terlalu panjang dipotong di batas kata dan diberi "…". */
+    private function clip(mixed $value, int $max): string
+    {
+        $text = is_string($value) ? $this->collapse($value) : '';
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, $max - 1);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space !== false && $space > $max / 2 ? mb_substr($cut, 0, $space) : $cut, ' ,;:').'…';
+    }
+
     private function text(mixed $value, int $max): string
     {
         return is_string($value) ? mb_substr($this->collapse($value), 0, $max) : '';
@@ -258,10 +279,5 @@ final class AnalysisValidator
     private function collapse(string $text): string
     {
         return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
-    }
-
-    private function key(string $text): string
-    {
-        return mb_strtolower($this->collapse($text));
     }
 }

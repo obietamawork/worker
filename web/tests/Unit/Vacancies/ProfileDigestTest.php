@@ -123,4 +123,27 @@ class ProfileDigestTest extends TestCase
         }
         $this->assertStringContainsString('Memakai ASP.NET, Socket.io, dan Node.js.', $text);
     }
+
+    public function test_bagian_pribadi_tidak_ikut_walau_judulnya_memuat_profil(): void
+    {
+        $data = $this->profile->toArray();
+        $data['cv']['id']['sections'][] = ['title' => 'Profil Pribadi', 'blocks' => [['type' => 'paragraph', 'lines' => ['Status: Belum menikah']]]];
+
+        $this->assertStringNotContainsString('Belum menikah', (new ProfileDigest)->from(Profile::fromArray($data)));
+    }
+
+    public function test_tanggal_angka_tidak_terhapus_sebagai_telepon(): void
+    {
+        $data = $this->profile->toArray();
+        $data['cv']['id']['sections'][0]['blocks'] = [[
+            'type' => 'paragraph',
+            'lines' => ['Bekerja 05 2020 - 06 2024 di Klaten.', 'Kantor 0271 123456 atau 021 5551234.'],
+        ]];
+
+        $text = (new ProfileDigest)->from(Profile::fromArray($data));
+
+        $this->assertStringContainsString('Bekerja 05 2020 - 06 2024 di Klaten.', $text);
+        $this->assertStringNotContainsString('123456', $text);
+        $this->assertStringNotContainsString('5551234', $text);
+    }
 }

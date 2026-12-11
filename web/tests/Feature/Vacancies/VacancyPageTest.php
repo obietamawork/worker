@@ -199,7 +199,7 @@ class VacancyPageTest extends TestCase
 
     public function test_detail_sedang_dianalisis(): void
     {
-        $vacancy = $this->vacancy();
+        $vacancy = $this->vacancy(['ad_text' => 'Iklan']);
         $run = VacancyRun::create(['kind' => 'analisis', 'status' => 'running']);
 
         $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', true));
@@ -379,5 +379,29 @@ class VacancyPageTest extends TestCase
 
         $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
             ->where('vacancies.0.application', ['id' => $application->id, 'status' => 'dilamar', 'status_label' => 'Dilamar']));
+    }
+
+    public function test_sedang_dianalisis_hanya_untuk_lowongan_yang_diproses(): void
+    {
+        $vacancy = $this->vacancy(['ad_text' => 'Iklan']);
+        $other = $this->vacancy(['ad_text' => 'Iklan']);
+        $run = VacancyRun::create(['kind' => 'analisis', 'status' => 'running', 'summary' => ['vacancy_id' => $other->id]]);
+
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', false));
+        $this->get("/lowongan/{$other->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', true));
+
+        $run->update(['summary' => null]);
+        $this->analysis($vacancy);
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', false));
+        $this->get("/lowongan/{$other->id}")->assertInertia(fn (Assert $p) => $p->where('analysing', true));
+    }
+
+    public function test_tanggal_analisis_memakai_wib(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 02:00', 'Asia/Jakarta'));
+        $vacancy = $this->vacancy(['ad_text' => 'Iklan']);
+        $this->analysis($vacancy);
+
+        $this->get("/lowongan/{$vacancy->id}")->assertInertia(fn (Assert $p) => $p->where('vacancy.analysis.created_at', '2026-12-11'));
     }
 }

@@ -293,4 +293,13 @@ class AnalysisRunTest extends TestCase
         $this->get("/lowongan/{$v->id}")->assertInertia(fn (Assert $p) => $p->where('analysis_run', ['status' => 'done', 'message' => 'Kunci OpenRouter ditolak.']));
         $this->get("/lowongan/{$this->vacancy()->id}")->assertInertia(fn (Assert $p) => $p->where('analysis_run', null));
     }
+
+    public function test_lowongan_baru_didahulukan_dari_coba_ulang(): void
+    {
+        $retry = $this->vacancy(['deadline' => '2026-12-12']);
+        $this->analysed($retry, 'gagal', 0.0);
+        $fresh = $this->vacancy(['deadline' => '2026-12-20']);
+
+        $this->assertSame([$fresh->id, $retry->id], AnalysisRunner::eligible()->pluck('id')->all());
+    }
 }

@@ -76,14 +76,19 @@ class VacancyController extends Controller
     {
         $vacancy->load(['application', 'analysis']);
         $ai = AiSettings::load();
+        $active = VacancyRun::where('kind', 'analisis')
+            ->whereIn('status', ['queued', 'running'])
+            ->where('created_at', '>=', now()->subMinutes(RunStarter::STALE_MINUTES))
+            ->latest('id')
+            ->first();
+        $target = is_array($active?->summary) ? ($active->summary['vacancy_id'] ?? null) : null;
 
         return Inertia::render('Vacancies/Show', [
             'vacancy' => $this->presenter->detail($vacancy, $this->owner(), $this->today()),
-            // Proses analisis yang masih berjalan (bukan yang macet): halaman memantau sampai selesai.
-            'analysing' => VacancyRun::where('kind', 'analisis')
-                ->whereIn('status', ['queued', 'running'])
-                ->where('created_at', '>=', now()->subMinutes(RunStarter::STALE_MINUTES))
-                ->exists(),
+            // Proses analisis yang masih berjalan (bukan yang macet) untuk lowongan ini: proses satu lowongan untuk
+            // lowongan ini, atau proses massal selama lowongan ini masih menunggu giliran. Halaman memantau sampai selesai.
+            'analysing' => $active !== null
+                && ($target === null ? AnalysisRunner::eligible()->whereKey($vacancy->id)->exists() : $target === $vacancy->id),
             'ai' => ['enabled' => $ai->enabled, 'key_present' => AiSettings::keyPresent()],
             // Pesan proses analisis terakhir untuk lowongan ini, supaya proses yang terhenti tidak berakhir diam-diam.
             'analysis_run' => VacancyRun::where('kind', 'analisis')

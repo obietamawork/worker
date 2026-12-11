@@ -174,7 +174,7 @@ final class VacancyPresenter
             'error' => $analysis->error,
             'model' => $analysis->model,
             'cost' => $analysis->cost,
-            'created_at' => $analysis->updated_at?->toIso8601String(),
+            'created_at' => $analysis->updated_at?->setTimezone('Asia/Jakarta')->toDateString(),
             'score_reason' => $result['score_reason'] ?? null,
             'company_fact' => $result['company_fact'] ?? null,
             'sentence_id' => $result['sentence_id'] ?? null,

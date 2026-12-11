@@ -51,6 +51,8 @@ final class OpenRouterChat
         match (true) {
             $response->status() === 401 => throw new AiStopException('API key OpenRouter ditolak (HTTP 401). Periksa OPENROUTER_API_KEY di web/.env.', $cost),
             $response->status() === 402 => throw new AiStopException('Saldo OpenRouter habis (HTTP 402).', $cost),
+            // Galat permintaan (4xx) biasanya tetap, mis. model tidak mendukung json_schema; pesannya disimpan supaya terbaca.
+            $response->clientError() && isset($body['error']) => throw new AiCallException("Analisis gagal (HTTP {$response->status()}): ".$this->errorMessage($body['error']), $cost),
             $response->failed() => throw new AiCallException("Analisis gagal (HTTP {$response->status()}).", $cost),
             isset($body['error']) => throw new AiCallException('OpenRouter mengembalikan galat: '.$this->errorMessage($body['error']), $cost),
             default => null,

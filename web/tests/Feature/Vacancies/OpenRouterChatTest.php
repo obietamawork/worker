@@ -120,4 +120,13 @@ class OpenRouterChatTest extends TestCase
         }
         Http::assertNothingSent();
     }
+
+    public function test_galat_permintaan_menyimpan_pesan_openrouter(): void
+    {
+        Http::fake(['openrouter.ai/*' => FakeOpenRouterSearch::error(400)]);
+
+        $this->expectException(AiCallException::class);
+        $this->expectExceptionMessage('Analisis gagal (HTTP 400): galat 400');
+        $this->ask();
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Vacancies;
 
+use App\Jobs\AnalyzeVacancies;
 use App\Jobs\CheckWatchedPages;
 use App\Jobs\SearchWithAi;
 use App\Models\VacancyRun;
@@ -38,6 +39,23 @@ class RunStarterTest extends TestCase
 
         Queue::assertPushed(SearchWithAi::class, fn (SearchWithAi $job) => $job->runId === $run->id);
         Queue::assertNotPushed(CheckWatchedPages::class);
+    }
+
+    public function test_analisis_memakai_job_analisis(): void
+    {
+        $bulk = app(RunStarter::class)->start('analisis');
+
+        $this->assertNull($bulk->summary);
+        Queue::assertPushed(AnalyzeVacancies::class, fn (AnalyzeVacancies $job) => $job->runId === $bulk->id);
+        Queue::assertNotPushed(SearchWithAi::class);
+    }
+
+    public function test_analisis_satu_lowongan_menyimpan_id(): void
+    {
+        $run = app(RunStarter::class)->start('analisis', 7);
+
+        $this->assertSame(['vacancy_id' => 7], $run->fresh()->summary);
+        Queue::assertPushed(AnalyzeVacancies::class, fn (AnalyzeVacancies $job) => $job->runId === $run->id);
     }
 
     public function test_run_macet_lebih_dari_30_menit_tidak_menghalangi(): void

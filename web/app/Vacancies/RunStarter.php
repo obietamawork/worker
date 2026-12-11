@@ -2,6 +2,7 @@
 
 namespace App\Vacancies;
 
+use App\Jobs\AnalyzeVacancies;
 use App\Jobs\CheckWatchedPages;
 use App\Jobs\SearchWithAi;
 use App\Models\VacancyRun;
@@ -11,7 +12,7 @@ use InvalidArgumentException;
 /** Memulai satu putaran pencarian; tidak dobel, dan putaran yang macet lebih dari 30 menit tidak menghalangi. */
 final class RunStarter
 {
-    public const KINDS = ['pantauan', 'ai'];
+    public const KINDS = ['pantauan', 'ai', 'analisis'];
 
     public const STALE_MINUTES = 30;
 
@@ -25,13 +26,14 @@ final class RunStarter
             && $run->created_at->lt(now()->subMinutes(self::STALE_MINUTES));
     }
 
-    public function start(string $kind): ?VacancyRun
+    /** $vacancyId hanya untuk 'analisis': menganalisis satu lowongan itu saja, disimpan di summary run. */
+    public function start(string $kind, ?int $vacancyId = null): ?VacancyRun
     {
         if (! in_array($kind, self::KINDS, true)) {
             throw new InvalidArgumentException("Jenis putaran tidak dikenal: {$kind}");
         }
 
-        $run = DB::transaction(function () use ($kind): ?VacancyRun {
+        $run = DB::transaction(function () use ($kind, $vacancyId): ?VacancyRun {
             $open = VacancyRun::where('kind', $kind)->whereIn('status', ['queued', 'running']);
             $cutoff = now()->subMinutes(self::STALE_MINUTES);
 
@@ -45,11 +47,19 @@ final class RunStarter
                 'finished_at' => now(),
             ]);
 
-            return VacancyRun::create(['kind' => $kind, 'status' => 'queued']);
+            return VacancyRun::create([
+                'kind' => $kind,
+                'status' => 'queued',
+                'summary' => $kind === 'analisis' && $vacancyId !== null ? ['vacancy_id' => $vacancyId] : null,
+            ]);
         });
 
         if ($run !== null) {
-            $kind === 'ai' ? SearchWithAi::dispatch($run->id) : CheckWatchedPages::dispatch($run->id);
+            match ($kind) {
+                'ai' => SearchWithAi::dispatch($run->id),
+                'analisis' => AnalyzeVacancies::dispatch($run->id),
+                default => CheckWatchedPages::dispatch($run->id),
+            };
         }
 
         return $run;

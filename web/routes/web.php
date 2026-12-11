@@ -54,9 +54,11 @@ Route::post('/cover-letter/teks', [CoverLetterController::class, 'recordText'])-
 Route::get('/lowongan', [VacancyController::class, 'index'])->name('vacancies.index');
 Route::post('/lowongan/cek-pantauan', [VacancyController::class, 'checkWatched'])->name('vacancies.check-watched');
 Route::post('/lowongan/cari-ai', [VacancyController::class, 'searchAi'])->name('vacancies.search-ai');
+Route::post('/lowongan/analisis', [VacancyController::class, 'analyze'])->name('vacancies.analyze');
 Route::get('/lowongan/{vacancy}', [VacancyController::class, 'show'])->whereNumber('vacancy')->name('vacancies.show');
 Route::put('/lowongan/{vacancy}', [VacancyController::class, 'update'])->whereNumber('vacancy')->name('vacancies.update');
 Route::post('/lowongan/{vacancy}/sembunyikan', [VacancyController::class, 'hide'])->whereNumber('vacancy')->name('vacancies.hide');
 Route::post('/lowongan/{vacancy}/tampilkan', [VacancyController::class, 'unhide'])->whereNumber('vacancy')->name('vacancies.unhide');
 Route::post('/lowongan/{vacancy}/surat', [VacancyActionController::class, 'letter'])->whereNumber('vacancy')->name('vacancies.letter');
 Route::post('/lowongan/{vacancy}/dilamar', [VacancyActionController::class, 'applied'])->whereNumber('vacancy')->name('vacancies.applied');
+Route::post('/lowongan/{vacancy}/analisis', [VacancyController::class, 'analyzeOne'])->whereNumber('vacancy')->name('vacancies.analyze-one');

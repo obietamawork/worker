@@ -8,6 +8,7 @@ use App\Models\ProfileSnapshot;
 use App\Models\Vacancy;
 use App\Models\VacancyRun;
 use App\Settings\AiSettings;
+use App\Vacancies\Analysis\AnalysisRunner;
 use App\Vacancies\Checking\OwnerFacts;
 use App\Vacancies\RunStarter;
 use App\Vacancies\Searching\CostSummary;
@@ -57,13 +58,14 @@ class VacancyController extends Controller
             'vacancies' => $rows,
             'counts' => $counts,
             'profileReady' => $owner !== null,
-            'runs' => ['pantauan' => $this->latestRun('pantauan'), 'ai' => $this->latestRun('ai')],
+            'runs' => ['pantauan' => $this->latestRun('pantauan'), 'ai' => $this->latestRun('ai'), 'analisis' => $this->latestRun('analisis')],
             'ai' => [
                 'enabled' => $ai->enabled,
                 'key_present' => AiSettings::keyPresent(),
                 'estimate' => '±US$'.$this->usd($ai->pricePerSearch() * $ai->perRun),
             ],
             'cost' => ['today' => $costs->today(), 'month' => $costs->month()],
+            'analysis' => $this->pendingAnalysis($ai, $costs),
         ]);
     }
 
@@ -116,6 +118,49 @@ class VacancyController extends Controller
         return $starter->start('ai') === null
             ? back()->with('flash.error', 'Proses masih berjalan.')
             : back()->with('flash.success', 'Pencarian AI dimulai.');
+    }
+
+    public function analyze(RunStarter $starter): RedirectResponse
+    {
+        $blocked = $this->analysisBlocked();
+        if ($blocked !== null) {
+            return back()->with('flash.error', $blocked);
+        }
+
+        return $starter->start('analisis') === null
+            ? back()->with('flash.error', 'Proses masih berjalan.')
+            : back()->with('flash.success', 'Analisis AI dimulai.');
+    }
+
+    public function analyzeOne(Vacancy $vacancy, RunStarter $starter): RedirectResponse
+    {
+        $blocked = $this->analysisBlocked() ?? (trim((string) $vacancy->ad_text) === '' ? 'Isi iklan belum terbaca, jadi tidak bisa dianalisis.' : null);
+        if ($blocked !== null) {
+            return back()->with('flash.error', $blocked);
+        }
+
+        return $starter->start('analisis', $vacancy->id) === null
+            ? back()->with('flash.error', 'Proses masih berjalan.')
+            : back()->with('flash.success', 'Analisis AI dimulai.');
+    }
+
+    /** Alasan analisis AI belum bisa dijalankan, atau null. Pesannya sama dengan yang dipakai AnalysisRunner. */
+    private function analysisBlocked(): ?string
+    {
+        return match (true) {
+            ! AiSettings::load()->enabled => 'Mode AI belum dinyalakan di Pengaturan.',
+            ! AiSettings::keyPresent() => 'API key OpenRouter belum diisi di web/.env.',
+            ProfileSnapshot::current() === null => 'Impor profil dulu di Pengaturan.',
+            default => null,
+        };
+    }
+
+    /** @return array{pending: int, estimate: string} jumlah lowongan yang akan dianalisis tombol massal dan perkiraan biayanya */
+    private function pendingAnalysis(AiSettings $ai, CostSummary $costs): array
+    {
+        $pending = min(AnalysisRunner::eligible()->count(), $ai->analysisPerRun, max(0, $ai->analysisPerDay - $costs->analysesToday()));
+
+        return ['pending' => $pending, 'estimate' => '±US$'.$this->usd($pending * AiSettings::ANALYSIS_USD)];
     }
 
     private function owner(): ?OwnerFacts

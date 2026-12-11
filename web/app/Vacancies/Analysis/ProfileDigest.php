@@ -26,8 +26,9 @@ final class ProfileDigest
     private const SCRUB = [
         '/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u',
         '#\b(?:https?://|www\.)\S+#iu',
-        // Telepon: +62…, (0271) 123456, 0271 123456, 0812-…; tanggal seperti "05 2020 - 06 2024" tidak tersentuh.
-        '/(?:\+62|\(0\d{2,4}\)|(?<![\w])0\d{2,3})[\d\s().-]{4,}\d/u',
+        // Telepon: +62…, (0271) 123456, 08 1234 5678, 0-812-…. Bulan-tahun seperti "05 2020 - 06 2024" dibiarkan,
+        // kecuali diikuti deret angka lain (mis. "08 2020 1234"), karena itu lebih mirip nomor.
+        '/(?:\+62|\(0\d{2,4}\))[\d\s().-]{5,}\d|(?<![\w])(?!(?:0[1-9]|1[0-2])[\s\/.-]+(?:19|20)\d{2}(?![\s().-]*\d{3}))0[\d\s().-]{6,}\d/u',
         '/\b\d{16}\b/u',
     ];
 

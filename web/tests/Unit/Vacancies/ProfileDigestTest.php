@@ -146,4 +146,19 @@ class ProfileDigestTest extends TestCase
         $this->assertStringNotContainsString('123456', $text);
         $this->assertStringNotContainsString('5551234', $text);
     }
+
+    public function test_telepon_dengan_pemisah_setelah_nol_tetap_dihapus(): void
+    {
+        $data = $this->profile->toArray();
+        $data['cv']['id']['sections'][0]['blocks'] = [[
+            'type' => 'paragraph',
+            'lines' => ['Hubungi 08 1234 5678, 0-812-3456-7891, 0 812 3456 7892, atau 08 2020 1234 5.'],
+        ]];
+
+        $text = (new ProfileDigest)->from(Profile::fromArray($data));
+
+        foreach (['1234 5678', '3456-7891', '3456 7892', '2020 1234'] as $private) {
+            $this->assertStringNotContainsString($private, $text);
+        }
+    }
 }

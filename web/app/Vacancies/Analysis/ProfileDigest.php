@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Vacancies\Analysis;
+
+use App\Cv\CvLanguage;
+use App\Profile\Profile;
+
+/**
+ * Ringkasan profil profesional yang boleh dikirim ke OpenRouter (rancangan Plan 5 4.3): program studi, IPK,
+ * tahun lulus, dan bagian CV yang judulnya ada di daftar izin. Nama, baris kontak, dan Data Pribadi tidak
+ * pernah ikut; email, URL, nomor telepon, dan 16 digit beruntun di dalam bagian dihapus.
+ */
+final class ProfileDigest
+{
+    public const MAX = 4000;
+
+    private const ANSWERS = ['Program studi', 'IPK', 'Tahun lulus'];
+
+    private const ALLOWED_SECTION = '/profil|summary|pendidikan|education|pengalaman|experience|proyek|project|sertifikasi|certification|keahlian|skill'
+        .'|organisasi|organization|pengabdian|community|prestasi|penghargaan|award|achievement|pelatihan|training|publikasi|publication/iu';
+
+    private const SCRUB = [
+        '/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u',
+        '#\b(?:https?://|www\.)\S+#iu',
+        '#\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|id|io|dev|net|org|me|app|co)/\S*#iu',
+        // Telepon: +62…, (0271) 123456, 0812-…; rentang tahun seperti "2020 - 2024" tidak tersentuh.
+        '/(?:\+62|\(0\d{2,4}\)|(?<![\w])0\d)[\d\s().-]{5,}\d/u',
+        '/\b\d{16}\b/u',
+    ];
+
+    public function from(Profile $profile): ?string
+    {
+        $lines = [];
+        foreach (self::ANSWERS as $label) {
+            $answer = $profile->answer($label);
+            if ($answer !== null && trim($answer) !== '') {
+                $lines[] = $label.': '.trim($answer);
+            }
+        }
+
+        if ($profile->hasCv()) {
+            $cv = $profile->cv(CvLanguage::Indonesian);
+            foreach ($cv['sections'] ?? [] as $section) {
+                $title = trim((string) ($section['title'] ?? ''));
+                if ($title === '' || ! preg_match(self::ALLOWED_SECTION, $title)) {
+                    continue;
+                }
+                $body = $this->blocks($section['blocks'] ?? []);
+                if ($body !== []) {
+                    $lines[] = '';
+                    $lines[] = '## '.$title;
+                    array_push($lines, ...$body);
+                }
+            }
+        }
+
+        if ($lines === []) {
+            return null;
+        }
+
+        $text = $this->scrub(implode("\n", $lines), $profile->hasCv() ? (string) ($cv['name'] ?? '') : '');
+
+        return mb_substr(trim($text), 0, self::MAX);
+    }
+
+    /**
+     * @param  list<array>  $blocks
+     * @return list<string>
+     */
+    private function blocks(array $blocks): array
+    {
+        $lines = [];
+        foreach ($blocks as $block) {
+            match ($block['type'] ?? null) {
+                'paragraph' => array_push($lines, ...array_map($this->plain(...), $block['lines'] ?? [])),
+                'bullets' => array_push($lines, ...array_map(fn ($item) => '- '.$this->plain($item), $block['items'] ?? [])),
+                'entry' => array_push($lines, ...$this->entry($block)),
+                default => null,
+            };
+        }
+
+        return array_values(array_filter($lines, fn (string $line) => trim($line, " -\t") !== ''));
+    }
+
+    /** @return list<string> */
+    private function entry(array $block): array
+    {
+        $date = trim((string) ($block['date'] ?? ''));
+        $lines = [$this->plain($block['title'] ?? '').($date !== '' ? ' | '.$this->plain($date) : '')];
+        if (is_string($block['subtitle'] ?? null) && trim($block['subtitle']) !== '') {
+            $lines[] = $this->plain($block['subtitle']);
+        }
+
+        return $lines;
+    }
+
+    private function plain(mixed $text): string
+    {
+        return trim(str_replace('**', '', (string) $text));
+    }
+
+    private function scrub(string $text, string $name): string
+    {
+        $text = preg_replace(self::SCRUB, '', $text) ?? '';
+        if (trim($name) !== '') {
+            $text = preg_replace('/'.preg_quote(trim($name), '/').'/iu', '[nama]', $text) ?? '';
+        }
+
+        // Sisa tanda baca dari kontak yang dihapus, mis. "Hubungi , , atau  dan ."
+        return preg_replace('/[ \t]{2,}/u', ' ', $text) ?? '';
+    }
+}

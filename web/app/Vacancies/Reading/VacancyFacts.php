@@ -8,6 +8,11 @@ namespace App\Vacancies\Reading;
  */
 final class VacancyFacts
 {
+    /** Batas terbuka rentang tahun lulus: [2023, YEAR_OPEN_END] = "2023 ke atas", [YEAR_OPEN_START, 2020] = "2020 ke bawah". */
+    public const YEAR_OPEN_END = 9999;
+
+    public const YEAR_OPEN_START = 1900;
+
     private const SENTENCE_MAX = 300;
 
     /** Jarak terjauh (karakter) antara kata kunci batas waktu dan tanggalnya. */
@@ -42,7 +47,8 @@ final class VacancyFacts
             'grad_years' => $this->gradYears($text),
             'majors' => $this->sentence($text, '/jurusan|program\s+studi|\bprodi\b|bidang\s+studi|\bmajor(?:ing)?\s+in\b|degree\s+in\b/iu')
                 ?? $this->sentence($text, '/\b(?:S-?1|S-?2|D-?3|D-?4|Sarjana|Diploma|Bachelor\'?s?)\b/u'),
-            'bond' => $this->sentence($text, '/ikatan\s+dinas|ikatan\s+kerja|kontrak\s+ikatan|service\s+bond|bond(?:ing)?\s+(?:period|agreement|contract)/iu'),
+            'bond' => $this->sentence($text, '/ikatan\s+dinas|ikatan\s+kerja|kontrak\s+ikatan|service\s+bond|bond(?:ing)?\s+(?:period|agreement|contract)|\bbond\b'
+                .'|(?:denda|penalty|penalti)[^\n]{0,60}?(?:kontrak|contract|resign|mengundurkan)|(?:kontrak|contract|resign|mengundurkan)[^\n]{0,60}?(?:denda|penalty|penalti)/iu'),
             'diploma_hold' => $this->sentence($text, '/ijazah[^.\n]{0,40}(?:ditahan|disimpan|dititipkan|sebagai\s+jaminan)|(?:penahanan|penyerahan|jaminan|menyerahkan|menitipkan)\s+ijazah|(?:hold|retain)[^.\n]{0,30}(?:diploma|certificate)|(?:diploma|certificate)[^.\n]{0,30}(?:held|retained)/iu'),
             'salary' => $this->salary($text),
             'deadline' => $this->deadline($text),
@@ -115,14 +121,31 @@ final class VacancyFacts
     private function gradYears(string $text): ?array
     {
         $pattern = '/(?:lulus(?:an)?|graduated?|angkatan)\b[^\n.]{0,25}?\b((?:19|20)\d{2})\b(?:\s*(?:-|–|\/|,|s\.?\s*d\.?|sampai|hingga|or|atau|and|dan|to)\s*((?:19|20)\d{2})\b)?/iu';
-        if (! preg_match($pattern, $text, $m)) {
+        if (! preg_match($pattern, $text, $m, PREG_OFFSET_CAPTURE)) {
             return null;
         }
 
-        $years = array_map('intval', array_filter([$m[1], $m[2] ?? null]));
+        $years = array_map('intval', array_filter([$m[1][0], ($m[2][1] ?? -1) >= 0 ? $m[2][0] : null]));
         sort($years);
+        if (count($years) === 2) {
+            return [$years[0], $years[1]];
+        }
 
-        return [$years[0], $years[count($years) - 1]];
+        // Satu tahun dengan batas terbuka ("2023 ke atas", "minimal lulusan 2022") bukan satu tahun saja.
+        $year = $years[0];
+        [$match, $start] = $m[0];
+        $after = mb_strcut($text, $start + strlen($match), 30);
+        $before = mb_strcut($text, max(0, $start - 30), min(30, $start)).$match;
+        if (preg_match('/^\s*(?:ke\s*atas|or\s+(?:later|after|newer)|and\s+(?:above|later|after)|onwards?)/iu', $after)
+            || preg_match('/\b(?:minimal|min\.|at\s+least)\s+(?:lulus(?:an)?|graduated?|angkatan)/iu', $before)) {
+            return [$year, self::YEAR_OPEN_END];
+        }
+        if (preg_match('/^\s*(?:ke\s*bawah|or\s+(?:earlier|before|older))/iu', $after)
+            || preg_match('/\b(?:maksimal|maks\.|max\.?|paling\s+lambat)\s+(?:lulus(?:an)?|graduated?|angkatan)/iu', $before)) {
+            return [self::YEAR_OPEN_START, $year];
+        }
+
+        return [$year, $year];
     }
 
     private function salary(string $text): ?string
@@ -153,7 +176,8 @@ final class VacancyFacts
         if ($millions) {
             $value = (float) str_replace(',', '.', $raw) * 1_000_000;
         } else {
-            $value = (float) preg_replace('/\D/', '', $raw);
+            // Sen di belakang ("4.500.000,00", "8,000,000.00") dibuang dulu; pemisah ribuan selalu tiga angka.
+            $value = (float) preg_replace('/\D/', '', preg_replace('/[.,]\d{1,2}$/', '', $raw) ?? $raw);
         }
 
         return $value >= 100_000 ? (int) round($value) : null;

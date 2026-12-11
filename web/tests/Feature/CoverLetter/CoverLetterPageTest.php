@@ -234,7 +234,8 @@ class CoverLetterPageTest extends TestCase
             ->where('prefill.position', 'Backend Developer')
             ->where('prefill.source', 'career.contoh.test')
             ->where('prefill.adText', 'Kualifikasi: pengalaman Laravel')
-            ->where('prefill.format', 'id'));
+            ->where('prefill.format', 'id')
+            ->where('prefill.vacancyId', $vacancy->id));
     }
 
     public function test_isian_dari_lamaran(): void
@@ -244,7 +245,8 @@ class CoverLetterPageTest extends TestCase
         $this->get('/cover-letter?lamaran='.$application->id)->assertOk()->assertInertia(fn (Assert $p) => $p
             ->where('prefill.company', 'PT Lamaran')
             ->where('prefill.position', 'Data Analyst')
-            ->where('prefill.adText', null));
+            ->where('prefill.adText', null)
+            ->where('prefill.vacancyId', null));
     }
 
     public function test_lowongan_tidak_ada(): void

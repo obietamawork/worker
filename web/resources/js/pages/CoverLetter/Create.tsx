@@ -18,7 +18,7 @@ type Props = {
     motivations: Paragraph[];
     defaults: { recipient: Record<Format, string> };
     /** Isian awal dari baris lowongan (?lowongan=) atau baris lamaran (?lamaran=); null kalau form dibuka biasa. */
-    prefill: { company: string | null; position: string | null; source: string | null; adText: string | null; format: Format } | null;
+    prefill: { company: string | null; position: string | null; source: string | null; adText: string | null; format: Format; vacancyId: number | null } | null;
 };
 
 type Preview = {
@@ -246,7 +246,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
             const response = await fetch('/cover-letter/teks', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-                body: JSON.stringify({ ...letterFor, text: plainText }),
+                body: JSON.stringify({ ...letterFor, text: plainText, vacancy_id: prefill?.vacancyId ?? null }),
             });
             setCopyNote(
                 response.ok
@@ -393,6 +393,7 @@ export default function CoverLetterCreate({ profileReady, attachments, paragraph
                                             <input type="hidden" name="position" value={letterFor.position} />
                                             <input type="hidden" name="format" value={letterFor.format} />
                                             <input type="hidden" name="source" value={letterFor.source} />
+                                            {prefill?.vacancyId != null && <input type="hidden" name="vacancy_id" value={prefill.vacancyId} />}
                                         </>
                                     )}
                                     <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">

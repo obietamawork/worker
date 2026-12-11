@@ -49,7 +49,7 @@ class CoverLetterController extends Controller
     /**
      * Isian awal form dari ?lowongan={id} (aksi ✎ di baris lowongan) atau ?lamaran={id} (aksi ✎ di baris lamaran).
      *
-     * @return ?array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string}
+     * @return ?array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string, vacancyId: ?int}
      */
     private function prefill(Request $request): ?array
     {
@@ -75,13 +75,14 @@ class CoverLetterController extends Controller
                     'source' => $application->source,
                     'adText' => null,
                     'format' => $application->letter_format ?? $application->plain_letter_format ?? LetterFormat::Indonesian->value,
+                    'vacancyId' => null,
                 ];
         }
 
         return null;
     }
 
-    /** @return array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string} */
+    /** @return array{company: ?string, position: ?string, source: ?string, adText: ?string, format: string, vacancyId: int} */
     private function fromVacancy(Vacancy $vacancy, ?string $company, ?string $position): array
     {
         return [
@@ -90,6 +91,7 @@ class CoverLetterController extends Controller
             'source' => $vacancy->domain,
             'adText' => $vacancy->ad_text,
             'format' => (QuickLetter::isEnglish($vacancy->ad_text) ? LetterFormat::English : LetterFormat::Indonesian)->value,
+            'vacancyId' => $vacancy->id,
         ];
     }
 
@@ -139,6 +141,7 @@ class CoverLetterController extends Controller
             $request->validated('text'),
             $request->validated('source'),
             CarbonImmutable::now(config('lamaran.timezone')),
+            $this->vacancy($request->validated('vacancy_id')),
         );
 
         return response()->json(['application_id' => $application->id]);
@@ -165,6 +168,7 @@ class CoverLetterController extends Controller
                     $text,
                     $request->validated('source'),
                     CarbonImmutable::now(config('lamaran.timezone')),
+                    $this->vacancy($request->validated('vacancy_id')),
                 );
             } catch (Throwable $e) {
                 report($e);
@@ -175,5 +179,11 @@ class CoverLetterController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
+    }
+
+    /** Lowongan asal surat (form dibuka dari baris lowongan), sudah dipastikan ada oleh validasi. */
+    private function vacancy(mixed $id): ?Vacancy
+    {
+        return $id === null ? null : Vacancy::find((int) $id);
     }
 }

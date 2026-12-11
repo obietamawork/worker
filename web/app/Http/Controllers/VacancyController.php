@@ -138,6 +138,24 @@ class VacancyController extends Controller
             return null;
         }
 
+        // Proses yang mati di tengah jalan tampil terhenti, supaya tombolnya bisa dipakai lagi (RunStarter menutupnya saat mulai baru).
+        if (RunStarter::isStale($run)) {
+            return [
+                'id' => $run->id,
+                'status' => 'failed',
+                'message' => RunStarter::STALE_MESSAGE,
+                'summary' => $run->summary,
+                'created_at' => $run->created_at?->toIso8601String(),
+                'finished_at' => null,
+                'stuck' => false,
+            ];
+        }
+
+        // Satu worker mengerjakan satu proses: antre di belakang proses lain yang masih berjalan bukan tanda worker mati.
+        $workerBusy = VacancyRun::where('status', 'running')
+            ->where('created_at', '>=', now()->subMinutes(RunStarter::STALE_MINUTES))
+            ->exists();
+
         return [
             'id' => $run->id,
             'status' => $run->status,
@@ -145,7 +163,8 @@ class VacancyController extends Controller
             'summary' => $run->summary,
             'created_at' => $run->created_at?->toIso8601String(),
             'finished_at' => $run->finished_at?->toIso8601String(),
-            'stuck' => $run->status === 'queued' && $run->created_at !== null && $run->created_at->lt(now()->subSeconds(self::STUCK_SECONDS)),
+            'stuck' => $run->status === 'queued' && ! $workerBusy
+                && $run->created_at !== null && $run->created_at->lt(now()->subSeconds(self::STUCK_SECONDS)),
         ];
     }
 

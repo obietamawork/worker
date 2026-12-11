@@ -76,6 +76,13 @@ class VacancyFactsTest extends TestCase
             'graduated or' => ['graduated in 2025 or 2026', [2025, 2026]],
             'satu tahun' => ['fresh graduate 2026', [2026, 2026]],
             'bukan kelulusan' => ['Didirikan tahun 2026', null],
+            // Batas terbuka: bukan satu tahun saja, supaya lulusan 2025 tidak ditolak keliru.
+            'ke atas' => ['Lulusan tahun 2023 ke atas', [2023, 9999]],
+            'keatas' => ['angkatan 2020 keatas', [2020, 9999]],
+            'or later' => ['graduated in 2024 or later', [2024, 9999]],
+            'minimal lulusan' => ['Minimal lulusan 2022', [2022, 9999]],
+            'ke bawah' => ['lulusan 2020 ke bawah', [1900, 2020]],
+            'maksimal lulusan' => ['maksimal lulusan tahun 2021', [1900, 2021]],
         ];
     }
 
@@ -96,7 +103,17 @@ class VacancyFactsTest extends TestCase
         return [
             'ikatan dinas' => ['Bersedia menjalani ikatan dinas 2 tahun', 'ikatan dinas 2 tahun'],
             'service bond' => ['service bond 1 year', 'service bond'],
+            // Rancangan 5.2: "bond" dan denda/penalty di dekat kontrak juga ikatan.
+            'denda kontrak' => ['Kontrak 2 tahun, denda Rp20.000.000 apabila resign sebelum masa kontrak berakhir.', 'denda'],
+            'penalty' => ['A penalty applies if you resign before the contract ends.', 'penalty'],
+            'bond saja' => ['There is a 2-year bond for this program.', 'bond'],
         ];
+    }
+
+    public function test_bonus_dan_denda_lain_bukan_ikatan(): void
+    {
+        $this->assertNull($this->facts('Gaji pokok, bonus tahunan, dan team bonding.')['bond']);
+        $this->assertNull($this->facts('Membantu penagihan denda keterlambatan pelanggan.')['bond']);
     }
 
     #[DataProvider('ikatan')]
@@ -127,6 +144,9 @@ class VacancyFactsTest extends TestCase
             'rentang' => ['Gaji Rp 4.500.000 - Rp 6.000.000', 'Rp4.500.000 - Rp6.000.000'],
             'idr koma' => ['salary: IDR 8,000,000', 'Rp8.000.000'],
             'tanpa angka' => ['gaji menarik', null],
+            // Sen di belakang tidak boleh ikut jadi angka (bukan Rp450.000.000).
+            'sen koma' => ['Gaji Rp4.500.000,00 per bulan', 'Rp4.500.000'],
+            'sen titik' => ['salary IDR 8,000,000.00', 'Rp8.000.000'],
         ];
     }
 

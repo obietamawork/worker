@@ -56,6 +56,17 @@ class RequirementCheckerTest extends TestCase
         $this->assertSame('cek', $this->only(['grad_years' => [2025, 2026]], $this->owner(year: null))['result']);
     }
 
+    public function test_tahun_lulus_batas_terbuka(): void
+    {
+        $up = $this->only(['grad_years' => [2023, 9999]]);
+        $this->assertSame('memenuhi', $up['result']);
+        $this->assertSame('Lulusan 2023 ke atas · Anda lulus 2025', $up['detail']);
+
+        $down = $this->only(['grad_years' => [1900, 2020]]);
+        $this->assertSame('tidak', $down['result']);
+        $this->assertSame('Lulusan 2020 ke bawah · Anda lulus 2025', $down['detail']);
+    }
+
     public function test_jurusan_tidak_pernah_tidak_memenuhi(): void
     {
         $ok = $this->only(['majors' => 'S1 Teknik Informatika atau Sistem Informasi']);

@@ -9,6 +9,7 @@ use App\Vacancies\IntakeOutcome;
 use App\Vacancies\Reading\PageReader;
 use App\Vacancies\Reading\VacancyFacts;
 use App\Vacancies\VacancyIntake;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -131,6 +132,45 @@ class VacancyIntakeTest extends TestCase
         $this->assertSame(IntakeOutcome::Skipped, $outcome);
         $this->assertSame('duplikat dari #'.$existing->id, $this->skipReason('https://jobs.lain.test/lowongan/77'));
         $this->assertSame(1, Vacancy::count());
+    }
+
+    public function test_halaman_latin1_dengan_meta_charset_terbaca_utuh(): void
+    {
+        // Halaman lama: charset di header DAN di <meta>. Setelah diubah ke UTF-8, isinya tidak boleh rusak ("CafÃ©").
+        $html = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"><title>x</title></head>'
+            .'<body><h1>Barista Café</h1><p>Kualifikasi: pengalaman di café – minimal 1 tahun</p></body></html>';
+        Http::fake([
+            'kopi.contoh.test/robots.txt' => Http::response('', 404),
+            'kopi.contoh.test/*' => Http::response(mb_convert_encoding($html, 'ISO-8859-1', 'UTF-8'), 200, ['Content-Type' => 'text/html; charset=iso-8859-1']),
+        ]);
+
+        $this->intake()->take('https://kopi.contoh.test/lowongan/1', 'ai', AiSettings::DEFAULT_BLOCKED);
+
+        $vacancy = Vacancy::sole();
+        $this->assertSame('Barista Café', $vacancy->position);
+        $this->assertStringContainsString('pengalaman di café', $vacancy->ad_text);
+    }
+
+    public function test_lowongan_lama_lewat_batas_waktu_bukan_duplikat(): void
+    {
+        // Perusahaan membuka ulang posisi yang sama: yang lama sudah lewat batas waktu (otomatis disembunyikan), yang baru harus masuk.
+        Vacancy::create([
+            'url' => 'https://career.contoh.test/jobs/1', 'domain' => 'career.contoh.test', 'source' => 'ai',
+            'company' => 'PT Contoh Maju', 'position' => 'Management Trainee', 'read_status' => 'ok',
+            'deadline' => CarbonImmutable::now('Asia/Jakarta')->subDays(3),
+        ]);
+        Http::fake([
+            'career.contoh.test/robots.txt' => Http::response('', 404),
+            'career.contoh.test/*' => $this->htmlResponse($this->jobPage([
+                'title' => 'Management Trainee',
+                'hiringOrganization' => ['name' => 'PT Contoh Maju'],
+            ])),
+        ]);
+
+        $outcome = $this->intake()->take('https://career.contoh.test/jobs/2', 'ai', AiSettings::DEFAULT_BLOCKED);
+
+        $this->assertSame(IntakeOutcome::New, $outcome);
+        $this->assertSame(2, Vacancy::count());
     }
 
     public function test_posisi_berisi_nama_perusahaan_bukan_duplikat(): void

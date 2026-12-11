@@ -126,8 +126,12 @@ final class VacancyIntake
             return null;
         }
 
+        // Lowongan yang batas waktunya lewat sudah tersembunyi otomatis (VacancyPresenter); posting ulangnya harus masuk lagi.
+        $today = CarbonImmutable::now('Asia/Jakarta')->startOfDay()->toDateString();
+
         return Vacancy::query()
             ->whereNull('hidden_at')
+            ->where(fn ($q) => $q->whereNull('deadline')->orWhereDate('deadline', '>=', $today))
             ->whereRaw('lower(trim(company)) = ?', [$company])
             ->whereNotNull('position')
             ->orderBy('id')

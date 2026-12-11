@@ -186,6 +186,28 @@ class VacancyPageTest extends TestCase
         $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p->where('runs.pantauan.stuck', false));
     }
 
+    public function test_proses_mati_lebih_30_menit_tampil_terhenti(): void
+    {
+        // Worker dibunuh di tengah jalan: status tetap "running". Halaman harus melepaskan tombol, bukan berputar selamanya.
+        $run = VacancyRun::create(['kind' => 'pantauan', 'status' => 'running']);
+        $run->forceFill(['created_at' => now()->subMinutes(31)])->save();
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p
+            ->where('runs.pantauan.status', 'failed')
+            ->where('runs.pantauan.message', 'Terhenti (lebih dari 30 menit tanpa selesai).')
+            ->where('runs.pantauan.stuck', false));
+    }
+
+    public function test_antre_di_belakang_proses_lain_bukan_macet(): void
+    {
+        // Satu worker mengerjakan satu proses; AI yang menunggu giliran tidak boleh menyuruh menyalakan worker.
+        VacancyRun::create(['kind' => 'pantauan', 'status' => 'running']);
+        $ai = VacancyRun::create(['kind' => 'ai', 'status' => 'queued']);
+        $ai->forceFill(['created_at' => now()->subSeconds(120)])->save();
+
+        $this->get('/lowongan')->assertInertia(fn (Assert $p) => $p->where('runs.ai.stuck', false));
+    }
+
     public function test_perkiraan_biaya_dan_status_ai(): void
     {
         config(['services.openrouter.key' => 'test-key']);

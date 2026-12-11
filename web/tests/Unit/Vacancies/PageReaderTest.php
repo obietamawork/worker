@@ -114,6 +114,16 @@ class PageReaderTest extends TestCase
         $this->assertSame('Djarum Karier', $read->company);
     }
 
+    public function test_h1_berisi_nama_situs_bukan_posisi(): void
+    {
+        // h1 yang hanya logo/nama situs akan membuat surat 📄 untuk posisi "Contoh Karier".
+        $html = '<html><head><meta property="og:site_name" content="Contoh Karier"></head>'
+            .'<body><h1>Contoh Karier</h1><p>Kualifikasi</p></body></html>';
+
+        $this->assertSame('Programmer', (new PageReader)->read($html, 'Programmer')->position);
+        $this->assertNull((new PageReader)->read($html)->position);
+    }
+
     public function test_judul_cadangan(): void
     {
         $read = (new PageReader)->read('<html><body><p>Kami membuka lowongan.</p></body></html>', 'Lowongan Admin Gudang');

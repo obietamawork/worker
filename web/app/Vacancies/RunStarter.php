@@ -13,7 +13,17 @@ final class RunStarter
 {
     public const KINDS = ['pantauan', 'ai'];
 
-    private const STALE_MINUTES = 30;
+    public const STALE_MINUTES = 30;
+
+    public const STALE_MESSAGE = 'Terhenti (lebih dari 30 menit tanpa selesai).';
+
+    /** Antre atau berjalan lebih dari 30 menit: worker mati atau dibunuh di tengah jalan. */
+    public static function isStale(VacancyRun $run): bool
+    {
+        return in_array($run->status, ['queued', 'running'], true)
+            && $run->created_at !== null
+            && $run->created_at->lt(now()->subMinutes(self::STALE_MINUTES));
+    }
 
     public function start(string $kind): ?VacancyRun
     {
@@ -31,7 +41,7 @@ final class RunStarter
 
             (clone $open)->where('created_at', '<', $cutoff)->update([
                 'status' => 'failed',
-                'message' => 'Terhenti (lebih dari 30 menit tanpa selesai).',
+                'message' => self::STALE_MESSAGE,
                 'finished_at' => now(),
             ]);
 

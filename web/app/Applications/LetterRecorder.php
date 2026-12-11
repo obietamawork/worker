@@ -35,14 +35,7 @@ final class LetterRecorder
             'letter_saved_at' => CarbonImmutable::now(),
         ]);
 
-        // Surat dari halaman Lowongan: tautkan lamaran ke lowongannya.
-        if ($vacancy !== null) {
-            $application->vacancy_id = $vacancy->id;
-            $application->job_url ??= $vacancy->url;
-            $application->save();
-        }
-
-        return $application;
+        return $this->link($application, $vacancy);
     }
 
     public function recordText(
@@ -52,12 +45,27 @@ final class LetterRecorder
         string $text,
         ?string $source,
         CarbonImmutable $today,
+        ?Vacancy $vacancy = null,
     ): Application {
-        return $this->save($company, $position, $source, $today, [
+        $application = $this->save($company, $position, $source, $today, [
             'plain_letter_format' => $format->value,
             'plain_letter_text' => $text,
             'plain_letter_saved_at' => CarbonImmutable::now(),
         ]);
+
+        return $this->link($application, $vacancy);
+    }
+
+    /** Surat dari halaman Lowongan (📄 atau form ✎): tautkan lamaran ke lowongannya. */
+    private function link(Application $application, ?Vacancy $vacancy): Application
+    {
+        if ($vacancy !== null) {
+            $application->vacancy_id = $vacancy->id;
+            $application->job_url ??= $vacancy->url;
+            $application->save();
+        }
+
+        return $application;
     }
 
     /** @param array<string, mixed> $letter Kolom surat yang diisi. */

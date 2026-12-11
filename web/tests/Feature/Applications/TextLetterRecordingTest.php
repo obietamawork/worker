@@ -4,6 +4,7 @@ namespace Tests\Feature\Applications;
 
 use App\Applications\ApplicationStatus;
 use App\Models\Application;
+use App\Models\Vacancy;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -40,6 +41,41 @@ class TextLetterRecordingTest extends TestCase
             'source' => 'situs karier',
             ...$extra,
         ]);
+    }
+
+    private function vacancy(): Vacancy
+    {
+        return Vacancy::create([
+            'url' => 'https://career.contoh.test/jobs/1', 'domain' => 'career.contoh.test', 'source' => 'pantauan',
+            'company' => 'PT Maju Jaya', 'position' => 'Backend Developer - Semarang', 'read_status' => 'ok',
+        ]);
+    }
+
+    public function test_surat_dari_form_lowongan_tertaut(): void
+    {
+        // Rancangan 5.8: lamaran dari aksi lowongan tertaut otomatis, walau posisinya diubah di form.
+        $vacancy = $this->vacancy();
+
+        $this->downloadPdf(['vacancy_id' => $vacancy->id])->assertOk();
+
+        $application = Application::sole();
+        $this->assertSame($vacancy->id, $application->vacancy_id);
+        $this->assertSame('https://career.contoh.test/jobs/1', $application->job_url);
+    }
+
+    public function test_teks_dari_form_lowongan_tertaut(): void
+    {
+        $vacancy = $this->vacancy();
+
+        $this->copy(['vacancy_id' => $vacancy->id])->assertOk();
+
+        $this->assertSame($vacancy->id, Application::sole()->vacancy_id);
+    }
+
+    public function test_lowongan_tidak_dikenal_ditolak(): void
+    {
+        $this->copy(['vacancy_id' => 999])->assertUnprocessable()->assertJsonValidationErrors('vacancy_id');
+        $this->assertSame(0, Application::count());
     }
 
     public function test_salin_teks_membuat_lamaran_disiapkan(): void

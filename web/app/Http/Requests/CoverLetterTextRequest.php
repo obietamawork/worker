@@ -24,12 +24,15 @@ class CoverLetterTextRequest extends FormRequest
             'position' => ['required', 'string', 'max:150'],
             'format' => ['required', Rule::enum(LetterFormat::class)],
             'source' => ['nullable', 'string', 'max:150'],
+            'vacancy_id' => ['nullable', 'integer', 'exists:vacancies,id'],
         ];
     }
 
     public function messages(): array
     {
         return [
+            'vacancy_id.integer' => 'Lowongan tidak ditemukan.',
+            'vacancy_id.exists' => 'Lowongan tidak ditemukan.',
             'required' => ':Attribute wajib diisi.',
             'string' => ':Attribute harus berupa teks.',
             'max' => ':Attribute maksimal :max karakter.',

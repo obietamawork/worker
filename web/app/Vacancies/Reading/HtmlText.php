@@ -40,7 +40,10 @@ final class HtmlText
     {
         $doc = new DOMDocument;
         if (trim($html) !== '') {
-            $doc->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            // Teks sudah UTF-8 (PageFetcher mengubahnya). Karakter non-ASCII dijadikan entitas angka supaya
+            // <meta charset="iso-8859-1"> di halaman tidak membuat libxml membacanya ulang sebagai Latin-1 ("CafÃ©").
+            $ascii = mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8');
+            $doc->loadHTML('<?xml encoding="UTF-8">'.$ascii, LIBXML_NOERROR | LIBXML_NOWARNING);
         }
 
         return $doc;

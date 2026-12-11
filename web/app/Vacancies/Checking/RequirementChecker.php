@@ -2,6 +2,7 @@
 
 namespace App\Vacancies\Checking;
 
+use App\Vacancies\Reading\VacancyFacts;
 use Carbon\CarbonImmutable;
 
 /**
@@ -49,7 +50,12 @@ final class RequirementChecker
 
         if (is_array($facts['grad_years'] ?? null) && count($facts['grad_years']) === 2) {
             [$from, $to] = array_map('intval', array_values($facts['grad_years']));
-            $range = $from === $to ? "Lulusan {$from}" : "Lulusan {$from}-{$to}";
+            $range = match (true) {
+                $to >= VacancyFacts::YEAR_OPEN_END => "Lulusan {$from} ke atas",
+                $from <= VacancyFacts::YEAR_OPEN_START => "Lulusan {$to} ke bawah",
+                $from === $to => "Lulusan {$from}",
+                default => "Lulusan {$from}-{$to}",
+            };
             $results[] = $owner->graduationYear === null
                 ? $this->result('tahun_lulus', 'Tahun lulus', self::CHECK, $range.' · tahun lulus Anda belum diisi di Bank Jawaban')
                 : $this->result('tahun_lulus', 'Tahun lulus', $owner->graduationYear >= $from && $owner->graduationYear <= $to ? self::MEETS : self::FAILS, $range.' · Anda lulus '.$owner->graduationYear);
